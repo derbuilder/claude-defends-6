@@ -19,9 +19,10 @@ let url = arg('url', null);
 if (!url) {
   // build + serve the production bundle (the build under test)
   await run(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--outDir', 'dist-playtest', '--emptyOutDir', '--logLevel', 'warn']);
-  server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--outDir', 'dist-playtest', '--port', '5175', '--strictPort'], { stdio: 'ignore' });
+  server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--outDir', 'dist-playtest', '--port', '5175', '--strictPort', '--bypass-lock'], { stdio: 'ignore' });
   url = 'http://localhost:5175/';
-  await new Promise((r) => setTimeout(r, 1500));
+  // wait until the preview server answers (slow machines / busy CPU)
+  for (let i = 0; i < 100; i++) { try { const r = await fetch(url); if (r.ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 200)); }
 }
 function run(cmd, a) { return new Promise((res, rej) => { const p = spawn(cmd, a, { stdio: 'inherit' }); p.on('exit', (c) => (c ? rej(new Error(cmd + ' failed')) : res())); }); }
 

@@ -1,8 +1,243 @@
 {
-  "url": "http://localhost:5175/",
+  "url": "http://localhost:5173/",
   "chrome": "Chrome/158.0.8127.108",
-  "started": "2026-12-06T12:46:27.558Z",
-  "ui": [],
+  "started": "2026-12-06T14:01:14.678Z",
+  "ui": [
+    {
+      "res": "1280x720",
+      "steps": [
+        {
+          "name": "menus → game",
+          "ok": true,
+          "info": ""
+        },
+        {
+          "name": "place defender via shop + map click",
+          "ok": true,
+          "info": "defenders=1"
+        },
+        {
+          "name": "track placement refused",
+          "ok": true,
+          "info": "defenders=1"
+        },
+        {
+          "name": "upgrade via panel",
+          "ok": true,
+          "info": "1-0-0"
+        },
+        {
+          "name": "targeting hotkey",
+          "ok": true,
+          "info": "last"
+        },
+        {
+          "name": "start round + 3x",
+          "ok": true,
+          "info": "speed=3"
+        },
+        {
+          "name": "round 1 completes",
+          "ok": true,
+          "info": "{\"round\":1,\"lives\":146,\"pops\":16,\"cash\":427}"
+        },
+        {
+          "name": "play area fully clickable (no UI over canvas)",
+          "ok": true,
+          "info": "{\"n\":1025,\"bad\":0,\"sample\":[],\"fits\":true,\"offscreen\":0,\"canvas\":[1011.1875,672]}"
+        },
+        {
+          "name": "Esc pauses with menu",
+          "ok": true,
+          "info": "{\"p\":true,\"m\":true}"
+        },
+        {
+          "name": "Esc resumes",
+          "ok": true,
+          "info": "{\"p\":false,\"m\":false}"
+        },
+        {
+          "name": "tab hidden pauses, game resumes afterwards (no freeze)",
+          "ok": true,
+          "info": "hidden→paused=true ticks 3129→3302"
+        },
+        {
+          "name": "save valid + mid-game autosave present",
+          "ok": true,
+          "info": "{\"ok\":true,\"mid\":true}"
+        },
+        {
+          "name": "save & quit → resume",
+          "ok": true,
+          "info": "{\"round\":2,\"defenders\":1}"
+        },
+        {
+          "name": "no NaN",
+          "ok": true,
+          "info": ""
+        }
+      ],
+      "blocked": 0,
+      "blockedSamples": [],
+      "ok": true
+    },
+    {
+      "res": "1920x1080",
+      "steps": [
+        {
+          "name": "menus → game",
+          "ok": true,
+          "info": ""
+        },
+        {
+          "name": "place defender via shop + map click",
+          "ok": true,
+          "info": "defenders=1"
+        },
+        {
+          "name": "track placement refused",
+          "ok": true,
+          "info": "defenders=1"
+        },
+        {
+          "name": "upgrade via panel",
+          "ok": true,
+          "info": "1-0-0"
+        },
+        {
+          "name": "targeting hotkey",
+          "ok": true,
+          "info": "last"
+        },
+        {
+          "name": "start round + 3x",
+          "ok": true,
+          "info": "speed=3"
+        },
+        {
+          "name": "round 1 completes",
+          "ok": true,
+          "info": "{\"round\":1,\"lives\":146,\"pops\":16,\"cash\":427}"
+        },
+        {
+          "name": "play area fully clickable (no UI over canvas)",
+          "ok": true,
+          "info": "{\"n\":1025,\"bad\":0,\"sample\":[],\"fits\":true,\"offscreen\":0,\"canvas\":[1516.796875,1013.03125]}"
+        },
+        {
+          "name": "Esc pauses with menu",
+          "ok": true,
+          "info": "{\"p\":true,\"m\":true}"
+        },
+        {
+          "name": "Esc resumes",
+          "ok": true,
+          "info": "{\"p\":false,\"m\":false}"
+        },
+        {
+          "name": "tab hidden pauses, game resumes afterwards (no freeze)",
+          "ok": true,
+          "info": "hidden→paused=true ticks 3208→3383"
+        },
+        {
+          "name": "save valid + mid-game autosave present",
+          "ok": true,
+          "info": "{\"ok\":true,\"mid\":true}"
+        },
+        {
+          "name": "save & quit → resume",
+          "ok": true,
+          "info": "{\"round\":2,\"defenders\":1}"
+        },
+        {
+          "name": "no NaN",
+          "ok": true,
+          "info": ""
+        }
+      ],
+      "blocked": 0,
+      "blockedSamples": [],
+      "ok": true
+    },
+    {
+      "res": "2560x1440",
+      "steps": [
+        {
+          "name": "menus → game",
+          "ok": true,
+          "info": ""
+        },
+        {
+          "name": "place defender via shop + map click",
+          "ok": true,
+          "info": "defenders=1"
+        },
+        {
+          "name": "track placement refused",
+          "ok": true,
+          "info": "defenders=1"
+        },
+        {
+          "name": "upgrade via panel",
+          "ok": true,
+          "info": "1-0-0"
+        },
+        {
+          "name": "targeting hotkey",
+          "ok": true,
+          "info": "last"
+        },
+        {
+          "name": "start round + 3x",
+          "ok": true,
+          "info": "speed=3"
+        },
+        {
+          "name": "round 1 completes",
+          "ok": true,
+          "info": "{\"round\":1,\"lives\":146,\"pops\":16,\"cash\":427}"
+        },
+        {
+          "name": "play area fully clickable (no UI over canvas)",
+          "ok": true,
+          "info": "{\"n\":1025,\"bad\":0,\"sample\":[],\"fits\":true,\"offscreen\":0,\"canvas\":[2140,1364]}"
+        },
+        {
+          "name": "Esc pauses with menu",
+          "ok": true,
+          "info": "{\"p\":true,\"m\":true}"
+        },
+        {
+          "name": "Esc resumes",
+          "ok": true,
+          "info": "{\"p\":false,\"m\":false}"
+        },
+        {
+          "name": "tab hidden pauses, game resumes afterwards (no freeze)",
+          "ok": true,
+          "info": "hidden→paused=true ticks 3320→3495"
+        },
+        {
+          "name": "save valid + mid-game autosave present",
+          "ok": true,
+          "info": "{\"ok\":true,\"mid\":true}"
+        },
+        {
+          "name": "save & quit → resume",
+          "ok": true,
+          "info": "{\"round\":2,\"defenders\":1}"
+        },
+        {
+          "name": "no NaN",
+          "ok": true,
+          "info": ""
+        }
+      ],
+      "blocked": 0,
+      "blockedSamples": [],
+      "ok": true
+    }
+  ],
   "perf": {
     "setup": {
       "defenders": 40,
@@ -10,90 +245,193 @@
     },
     "samples": [
       {
-        "b": 1886,
-        "p": 530,
+        "b": 1896,
+        "p": 563,
         "d": 40
       },
       {
-        "b": 2021,
-        "p": 558,
+        "b": 1958,
+        "p": 575,
         "d": 40
       },
       {
-        "b": 2000,
-        "p": 680,
-        "d": 40
-      },
-      {
-        "b": 1837,
-        "p": 531,
-        "d": 40
-      },
-      {
-        "b": 2093,
-        "p": 625,
-        "d": 40
-      },
-      {
-        "b": 2000,
-        "p": 680,
-        "d": 40
-      },
-      {
-        "b": 1980,
-        "p": 653,
-        "d": 40
-      },
-      {
-        "b": 2044,
-        "p": 534,
-        "d": 40
-      },
-      {
-        "b": 2017,
-        "p": 680,
-        "d": 40
-      },
-      {
-        "b": 1856,
+        "b": 2056,
         "p": 570,
         "d": 40
       },
       {
-        "b": 2076,
-        "p": 508,
+        "b": 1959,
+        "p": 523,
         "d": 40
       },
       {
-        "b": 2106,
-        "p": 566,
+        "b": 1966,
+        "p": 652,
+        "d": 40
+      },
+      {
+        "b": 2000,
+        "p": 680,
+        "d": 40
+      },
+      {
+        "b": 2203,
+        "p": 549,
+        "d": 40
+      },
+      {
+        "b": 2072,
+        "p": 500,
+        "d": 40
+      },
+      {
+        "b": 2059,
+        "p": 569,
+        "d": 40
+      },
+      {
+        "b": 1917,
+        "p": 537,
+        "d": 40
+      },
+      {
+        "b": 1986,
+        "p": 680,
+        "d": 40
+      },
+      {
+        "b": 2053,
+        "p": 610,
         "d": 40
       }
     ],
-    "minBalloons": 1837,
-    "minProjectiles": 508,
-    "avgProjectiles": 592.9166666666666,
-    "maxBalloons": 2106,
-    "effectiveSpeed": 2.917076368403802,
+    "minBalloons": 1896,
+    "minProjectiles": 500,
+    "avgProjectiles": 584,
+    "maxBalloons": 2203,
+    "effectiveSpeed": 2.9679618268575325,
     "profiler": {
-      "frames": 1019,
-      "avgFrame": 10.516584885892502,
-      "maxFrame": 24.80000001192093,
-      "p99": 20,
-      "p999": 24,
+      "frames": 1088,
+      "avgFrame": 10.528860294314867,
+      "maxFrame": 22.5,
+      "p99": 19,
+      "p999": 23,
       "spikes": 0,
       "spikeList": [],
-      "avgSim": 3.606666661600272,
-      "avgRender": 6.0506666747728985
+      "avgSim": 3.7208333335320156,
+      "avgRender": 6.7600000007947285
     }
   },
-  "replay": null,
+  "replay": {
+    "endTick": 308514,
+    "expected": {
+      "cash": 15381,
+      "lives": 100,
+      "pops": 3006757,
+      "round": 100,
+      "tick": 308514,
+      "state": "won",
+      "hash": "2d7a9e6a"
+    },
+    "browserPure": {
+      "cash": 15381,
+      "lives": 100,
+      "pops": 3006757,
+      "round": 100,
+      "tick": 308514,
+      "state": "won",
+      "hash": "2d7a9e6a"
+    },
+    "browserRendered": {
+      "cash": 15381,
+      "lives": 100,
+      "pops": 3006757,
+      "round": 100,
+      "tick": 308514,
+      "state": "won",
+      "hash": "2d7a9e6a"
+    },
+    "seconds": 58.92,
+    "identical": true,
+    "gpuSamples": 100,
+    "gpuFirst": {
+      "label": "round 1",
+      "geometries": 102,
+      "textures": 9,
+      "programs": 29,
+      "bytes": 42963117,
+      "calls": 97,
+      "triangles": 151482
+    },
+    "gpuLast": {
+      "label": "round 100",
+      "geometries": 247,
+      "textures": 9,
+      "programs": 29,
+      "bytes": 42968045,
+      "calls": 160,
+      "triangles": 395776
+    },
+    "gpuDrift": 0.00011470303702592156,
+    "renderedProfiler": {
+      "frames": 5616,
+      "avgFrame": 6.693500712694351,
+      "maxFrame": 284,
+      "p99": 15,
+      "p999": 21,
+      "spikes": 4,
+      "spikeList": [
+        {
+          "t": 9810.299999952316,
+          "frame": 284,
+          "sim": 1.300000011920929,
+          "render": 282.69999998807907,
+          "steps": 90,
+          "balloons": 3,
+          "projectiles": 0,
+          "label": ""
+        },
+        {
+          "t": 29300.799999952316,
+          "frame": 25.100000023841858,
+          "sim": 1.699999988079071,
+          "render": 23.400000035762787,
+          "steps": 54,
+          "balloons": 56,
+          "projectiles": 4,
+          "label": ""
+        },
+        {
+          "t": 59705.09999996424,
+          "frame": 34,
+          "sim": 4.100000023841858,
+          "render": 29.899999976158142,
+          "steps": 54,
+          "balloons": 27,
+          "projectiles": 12,
+          "label": ""
+        },
+        {
+          "t": 66962.19999998808,
+          "frame": 52.40000003576279,
+          "sim": 1.100000023841858,
+          "render": 51.30000001192093,
+          "steps": 28,
+          "balloons": 0,
+          "projectiles": 14,
+          "label": ""
+        }
+      ],
+      "avgSim": 2.3068333299954733,
+      "avgRender": 5.678166668017705
+    }
+  },
   "consoleErrors": [],
   "pass": {
-    "ui": null,
+    "ui": true,
     "consoleErrors": true,
     "perf": true,
-    "determinism": null,
-    "gpuFlat": null
+    "determinism": true,
+    "gpuFlat": true
   }
 }

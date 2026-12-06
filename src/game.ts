@@ -140,7 +140,7 @@ export class Game {
     if (!this.paused && !this.ended) {
       this.acc += dt * 60 * this.speed;
       const maxSteps = this.maxStepsPerFrame || (this.speed === 1 ? 2 : this.speed); // no catch-up bursts at 3x
-      const budget = this.script ? 1e9 : 13; // ms of sim per frame; the game slows slightly instead of hitching
+      const budget = this.script ? 1e9 : 9; // ms of sim per frame; the game slows slightly instead of hitching
       const wasWon = this.world.state === 'won';
       while (this.acc >= 1 && steps < maxSteps && (steps === 0 || performance.now() - t0 < budget)) {
         if (this.script) { const sc = this.script; while (sc.i < sc.commands.length && sc.commands[sc.i].tick === this.world.tick) this.world.issue(sc.commands[sc.i++].cmd); }
