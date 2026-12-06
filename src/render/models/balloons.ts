@@ -211,7 +211,7 @@ function damage(mb: MB, c: V3, ax: V3, hull: number, stage: number, seed: number
 }
 
 export function buildBlimpModel(
-  type: 'hauler' | 'bruiser' | 'colossus' | 'phantom' | 'leviathan', radius: number, damageStage: 0 | 1 | 2 | 3,
+  type: 'hauler' | 'bruiser' | 'colossus' | 'phantom' | 'leviathan' | 'boss', radius: number, damageStage: 0 | 1 | 2 | 3,
 ): BuiltModel {
   const mb = new MB();
   mb.push([0, 0, 0], undefined, radius);
@@ -330,6 +330,73 @@ export function buildBlimpModel(
       mb.add(P.box(), 0x15111f, [1.0, -0.12, 0], [0.18, 0.04, 0.5]);
       for (const xf of [-0.35, 0.35]) hullBand(mb, c, ax, xf, 0x3d3460, 0.025, 0.04);
       damage(mb, c, ax, hull, damageStage, 55);
+      seed = -1;
+      break;
+    }
+    case 'boss': {
+      // Puffington, the Patchwork King: a round, much-mended royal balloon with a face, crown, moustache,
+      // a gondola throne below and twin pedal propellers. Faces +X (direction of travel).
+      hull = 0xd8a24a;
+      ax = [0.92, 0.82, 0.86];
+      const c: V3 = [0, 0.1, 0];
+      mb.add(P.sphere(20, 14), hull, c, ax);
+      // patchwork: coloured patches with stitch dots all over the envelope
+      const rnd = prng(77);
+      const patchCols = [0xe0503c, 0x3d8fd9, 0x5fae2a, 0x9b59d0, 0xf6d11d, 0xff8fc8, 0x2ab8a8, 0xf2efe6];
+      for (let i = 0; i < 22; i++) {
+        const xf = -0.85 + rnd() * 1.5, th = (rnd() - 0.5) * 5.6;
+        if (xf > 0.55 && Math.abs(th) < 0.9) continue; // keep the face clear
+        const sp = surf(c, ax, xf, th, 0.01);
+        const w = 0.16 + rnd() * 0.14, h = 0.12 + rnd() * 0.12, spin = rnd() * 3;
+        addOn(mb, P.box(), patchCols[i % patchCols.length], sp.p, sp.n, [w, 0.025, h], spin);
+        for (let k = 0; k < 4; k++) {
+          const a = (k / 4) * TAU + spin;
+          addOn(mb, P.box(), 0x3a2a1a, [sp.p[0] + Math.cos(a) * w * 0.45, sp.p[1] + sp.n[1] * 0.02, sp.p[2] + Math.sin(a) * h * 0.45], sp.n, [0.05, 0.03, 0.012], a);
+        }
+      }
+      // face on the upper front (+X, tilted up so the top-down camera sees it): big eyes, brows, monocle, nose, moustache
+      for (const z of [1, -1]) {
+        const e = surf(c, ax, 0.58, 0.36 * z, 0.0);
+        addOn(mb, P.sphere(12, 8), 0xffffff, e.p, e.n, [0.15, 0.06, 0.13]);
+        addOn(mb, P.sphere(10, 6), 0x1b1420, [e.p[0] + 0.05 + e.n[0] * 0.02, e.p[1] + e.n[1] * 0.03, e.p[2] + e.n[2] * 0.02], e.n, [0.07, 0.04, 0.065]);
+        addOn(mb, P.sphere(6, 4), 0xffffff, [e.p[0] + 0.07 + e.n[0] * 0.04, e.p[1] + e.n[1] * 0.05, e.p[2] - 0.02 * z + e.n[2] * 0.04], e.n, [0.022, 0.02, 0.022]);
+        const br = surf(c, ax, 0.42, 0.4 * z, 0.03);
+        addOn(mb, P.box(), 0x5a3a1a, br.p, br.n, [0.07, 0.04, 0.2], 0.5 * z);
+      }
+      { const e = surf(c, ax, 0.6, 0.36, 0.05); addOn(mb, P.torus(0.12, 4, 16), C.gold, e.p, e.n, [0.18, 0.18, 0.3]); }
+      { const n = surf(c, ax, 0.8, 0, 0.02); addOn(mb, P.sphere(10, 8), 0xe87a5a, n.p, n.n, [0.12, 0.1, 0.11]); }
+      for (const z of [1, -1]) {
+        for (let k = 0; k < 5; k++) {
+          const m = surf(c, ax, 0.88 - k * 0.025, (0.12 + k * 0.11) * z, 0.02 + k * 0.012);
+          addOn(mb, P.sphere(8, 6), 0x5a3a1a, m.p, m.n, [0.08 - k * 0.008, 0.05, 0.08 - k * 0.006]);
+        }
+      }
+      // crown on top with gems
+      const top: V3 = [c[0] + 0.05, c[1] + ax[1] - 0.04, c[2]];
+      mb.add(P.cyl(16, 1, 1, true), C.gold, [top[0], top[1] + 0.12, top[2]], [0.34, 0.24, 0.34]);
+      for (let k = 0; k < 7; k++) {
+        const a = (k / 7) * TAU;
+        mb.add(P.cone(6), C.gold, [top[0] + Math.cos(a) * 0.32, top[1] + 0.34, top[2] + Math.sin(a) * 0.32], [0.07, 0.16, 0.07]);
+        mb.add(P.octa(), patchCols[k % 5], [top[0] + Math.cos(a) * 0.35, top[1] + 0.14, top[2] + Math.sin(a) * 0.35], 0.045);
+      }
+      mb.add(P.sphere(10, 8), 0xe0503c, [top[0], top[1] + 0.3, top[2]], 0.12);
+      // ropes down to a gondola throne
+      const gy = c[1] - ax[1] - 0.32;
+      for (const [x, z] of [[0.3, 0.3], [0.3, -0.3], [-0.3, 0.3], [-0.3, -0.3]] as const) mb.along(P.cyl(4), 0x8a6a4a, [x * 1.4, c[1] - ax[1] * 0.75, z * 1.4], [x, gy + 0.1, z], 0.012);
+      mb.add(P.box(), 0x7a4a2a, [0, gy, 0], [0.75, 0.16, 0.6]);
+      mb.add(P.box(), 0x9a6a42, [0, gy + 0.1, 0], [0.8, 0.04, 0.66]);
+      mb.add(P.box(), 0xb0283a, [-0.15, gy + 0.2, 0], [0.26, 0.26, 0.34]);   // velvet throne
+      mb.add(P.box(), C.gold, [-0.28, gy + 0.38, 0], [0.05, 0.3, 0.36]);
+      // pedal propellers on both sides
+      for (const z of [1, -1]) {
+        mb.along(P.cyl(8), C.darkMetal, [-0.2, c[1] - 0.15, ax[2] * 0.85 * z], [-0.2, c[1] - 0.15, (ax[2] + 0.28) * z], 0.04);
+        mb.add(P.cyl(10), 0x8a6a4a, [-0.2, c[1] - 0.15, (ax[2] + 0.3) * z], [0.08, 0.04, 0.08], [HALF, 0, 0]);
+        for (let k = 0; k < 3; k++) mb.add(P.box(), 0xf2efe6, [-0.2, c[1] - 0.15, (ax[2] + 0.31) * z], [0.05, 0.42, 0.02], [0, 0, (k / 3) * Math.PI]);
+      }
+      // royal pennant at the back
+      mb.along(P.cyl(4), C.darkMetal, [-ax[0] + 0.05, c[1] + 0.1, 0], [-ax[0] - 0.35, c[1] + 0.25, 0], 0.015);
+      mb.add(P.prism('bosspennant', [[0, 0], [-0.45, 0.08], [0, 0.18]]), 0x9b59d0, [-ax[0] - 0.33, c[1] + 0.1, 0], [1, 1, 0.03]);
+      damage(mb, c, ax, hull, damageStage, 91);
       seed = -1;
       break;
     }

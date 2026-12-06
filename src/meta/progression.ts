@@ -29,6 +29,7 @@ export const MODE_INFO: Record<SubMode, { name: string; desc: string; icon: stri
   halfCash: { name: 'Half Cash', desc: 'All income is halved. Spend wisely.', icon: 'coin' },
   endlessRush: { name: 'Endless Rush', desc: 'Rounds start automatically, each one right as the previous finishes spawning.', icon: 'lightning' },
   sandbox: { name: 'Sandbox', desc: 'Unlimited cash and lives, spawn any balloon. No rewards earned.', icon: 'crate' },
+  bossEvent: { name: 'Boss Event', desc: 'Every 20 rounds Puffington, the Patchwork King floats in: escorts, shields and a lot of patches. Let him reach the exit and it is over.', icon: 'crown' },
 };
 
 export const MAP_DIFFICULTY_INFO: Record<MapDifficulty, { name: string; mul: number; color: string }> = {
@@ -41,7 +42,7 @@ export const MAP_DIFFICULTY_INFO: Record<MapDifficulty, { name: string; mul: num
 const DIFF_SHELL_MUL: Record<Difficulty, number> = { breeze: 1, steady: 1.3, brutal: 1.6, nightmare: 2.2 };
 const MODE_SHELL_MUL: Record<SubMode, number> = {
   standard: 1, purist: 1.5, reverse: 1.15, primaryOnly: 1.3, militaryOnly: 1.3, magicOnly: 1.3,
-  doubleHealth: 1.4, halfCash: 1.5, endlessRush: 1.35, sandbox: 0,
+  doubleHealth: 1.4, halfCash: 1.5, endlessRush: 1.35, sandbox: 0, bossEvent: 1.5,
 };
 const DIFF_XP_MUL: Record<Difficulty, number> = { breeze: 1, steady: 1.15, brutal: 1.35, nightmare: 1.6 };
 

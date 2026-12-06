@@ -110,3 +110,13 @@ body.menu-mode .hud { display: none; }
 .boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 40%, #39a9b8, #145b6a); color: #fff; font-weight: 900; z-index: 100; font-size: clamp(16px, 2.5vmin, 34px); gap: 0.6em; }
 .boot-bar { width: 40vmin; height: 1em; border: 3px solid var(--ink); border-radius: 999px; background: #fff3; overflow: hidden; }
 .boot-bar i { display: block; height: 100%; width: 0; background: var(--sun); transition: width 0.15s; }
+
+/* Boss Event health bar (top bar) */
+.hud-boss { display: flex; align-items: center; gap: 0.45em; background: rgba(0,0,0,0.3); border: 2px solid rgba(0,0,0,0.4); border-radius: 0.8em; padding: 0.15em 0.7em 0.2em 0.45em; color: #fff; min-width: 15em; max-width: 26em; flex: 1 1 18em; }
+.hud-boss-txt { flex: 1; min-width: 0; }
+.hud-boss-name { display: block; font-size: 0.78em; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 0 rgba(0,0,0,0.5); }
+.hud-boss-bar { position: relative; height: 0.75em; background: #2a1a24; border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; margin-top: 0.1em; }
+.hud-boss-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: linear-gradient(90deg, #ff5a3d, #ffd23f); transition: width 0.15s linear; }
+.hud-boss-bar s { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(27,20,32,0.85); }
+.hud-boss.shielded .hud-boss-fill { background: linear-gradient(90deg, #4ac8ff, #b8f4ff); }
+.hud-boss.shielded { box-shadow: 0 0 0.6em #7af0ff; }

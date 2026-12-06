@@ -24,6 +24,8 @@ export const BALLOONS: Record<BalloonType, BalloonDef> = {
   colossus: D({ type: 'colossus', name: 'Colossus', hp: 4000, speed: 0.18, rbe: 16656, children: [{ type: 'bruiser', count: 4 }], immune: [], isBlimp: true, fortifiable: true, radius: 46, color: 0x6dbf2f, pattern: 0 }),
   phantom: D({ type: 'phantom', name: 'Phantom', hp: 400, speed: 2.75, rbe: 1024, children: [{ type: 'ceramic', count: 6 }], immune: ['sharp', 'explosive'], isBlimp: true, fortifiable: true, innateCamo: true, radius: 26, color: 0x3a3f47, pattern: 0 }),
   leviathan: D({ type: 'leviathan', name: 'Leviathan', hp: 20000, speed: 0.18, rbe: 56384, children: [{ type: 'colossus', count: 2 }, { type: 'phantom', count: 3 }], immune: [], isBlimp: true, fortifiable: true, immuneStatus: true, radius: 56, color: 0x2a2440, pattern: 0 }),
+  // Boss Event only. hp is per tier (see BOSS_TIERS in world.ts); never spawned by authored rounds; leaking it ends the game.
+  boss: D({ type: 'boss', name: 'Puffington, the Patchwork King', hp: 4000, speed: 0.13, rbe: 4000, children: [], immune: [], isBlimp: true, fortifiable: false, immuneStatus: true, radius: 66, color: 0xd8a24a, pattern: 0 }),
 };
 
 export const BALLOON_TYPES = Object.keys(BALLOONS) as BalloonType[];
@@ -92,5 +94,5 @@ export function regrowStep(orig: BalloonType, cur: BalloonType): BalloonType | n
 /** Tier rank for "strong" targeting & UI ordering. */
 export const BALLOON_RANK: Record<BalloonType, number> = {
   red: 1, blue: 2, green: 3, yellow: 4, pink: 5, black: 6, white: 6, purple: 7, lead: 8, zebra: 8,
-  rainbow: 9, ceramic: 10, hauler: 11, phantom: 12, bruiser: 13, colossus: 14, leviathan: 15,
+  rainbow: 9, ceramic: 10, hauler: 11, phantom: 12, bruiser: 13, colossus: 14, leviathan: 15, boss: 20,
 };

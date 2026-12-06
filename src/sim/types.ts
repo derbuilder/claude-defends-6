@@ -18,7 +18,9 @@ export const DAMAGE_TYPES: DamageType[] = ['sharp', 'explosive', 'cold', 'fire',
 export type BalloonType =
   | 'red' | 'blue' | 'green' | 'yellow' | 'pink'
   | 'black' | 'white' | 'purple' | 'lead' | 'zebra' | 'rainbow' | 'ceramic'
-  | 'hauler' | 'bruiser' | 'colossus' | 'phantom' | 'leviathan';
+  | 'hauler' | 'bruiser' | 'colossus' | 'phantom' | 'leviathan'
+  /** Boss Event mode only: Puffington, the Patchwork King (HP set per boss tier at spawn). */
+  | 'boss';
 
 export interface BalloonChild { type: BalloonType; count: number }
 
@@ -337,7 +339,7 @@ export interface MapDef {
 export type Difficulty = 'breeze' | 'steady' | 'brutal' | 'nightmare';
 export type SubMode =
   | 'standard' | 'purist' | 'reverse' | 'primaryOnly' | 'militaryOnly' | 'magicOnly'
-  | 'doubleHealth' | 'halfCash' | 'endlessRush' | 'sandbox';
+  | 'doubleHealth' | 'halfCash' | 'endlessRush' | 'sandbox' | 'bossEvent';
 
 export interface RoundGroup {
   type: BalloonType;
@@ -425,4 +427,7 @@ export type SimEvent =
   | { e: 'bark'; text: string }
   | { e: 'ability'; defender: number; ability: string; kind: string }
   | { e: 'crate'; id: number; x: number; y: number; value: number }
+  | { e: 'bossSpawn'; tier: number; hp: number; id: number }
+  | { e: 'bossPhase'; phase: number; x: number; y: number }
+  | { e: 'bossDefeated'; tier: number; bounty: number; x: number; y: number }
   | { e: 'error'; msg: string };

@@ -1,5 +1,5 @@
 // In-game HUD (owner: lead): top bar, defender shop, upgrade panel, powers, toasts, barks, debug overlay.
-import type { World, Defender } from '../sim/world';
+import type { World, Defender, Balloon } from '../sim/world';
 import type { DefenderCategory, DefenderDef, HeroDef } from '../sim/types';
 import { iconSvg } from './icons';
 import { DIFFICULTIES } from '../sim/economy';
@@ -47,6 +47,7 @@ function setCls(e: HTMLElement, c: string, on: boolean) { if (e.classList.contai
 export class Hud {
   readonly root: HTMLElement;
   readonly top: HTMLElement; readonly side: HTMLElement; readonly overlay: HTMLElement;
+  private bossEl: HTMLElement; private bossName: HTMLElement; private bossFill: HTMLElement; private bossKey = '';
   private lives: HTMLElement; private cash: HTMLElement; private roundEl: HTMLElement; private startBtn: HTMLButtonElement; private speedBtn: HTMLButtonElement; private autoBtn: HTMLButtonElement;
   private shop: HTMLElement; private grid: HTMLElement; private tabs: HTMLElement[] = []; private cards: { def: DefenderDef | null; hero: HeroDef | null; el: HTMLElement; price: HTMLElement }[] = [];
   private panel: HTMLElement; private panelFor = -1; private panelSig = '';
@@ -65,6 +66,13 @@ export class Hud {
     this.lives = stat('heart', '#ff5a6e', 'hud-lives');
     this.cash = stat('coin', '#ffd23f', 'hud-cash');
     this.roundEl = stat('flag', '#7ad8ff', 'hud-round');
+    // boss health bar (Boss Event): lives in the top bar so nothing covers the play area
+    this.bossEl = el('div', 'hud-boss', `${iconSvg('crown', '#ffd23f', 20)}<div class="hud-boss-txt"><b class="hud-boss-name"></b><div class="hud-boss-bar"><i class="hud-boss-fill"></i><s style="left:25%"></s><s style="left:50%"></s><s style="left:75%"></s></div></div>`);
+    this.bossEl.dataset.testid = 'boss-bar';
+    this.bossEl.style.display = 'none';
+    this.top.append(this.bossEl);
+    this.bossName = this.bossEl.querySelector('.hud-boss-name') as HTMLElement;
+    this.bossFill = this.bossEl.querySelector('.hud-boss-fill') as HTMLElement;
     const spacer = el('div', 'hud-spacer'); this.top.append(spacer);
     const powers = el('div', 'hud-powers');
     for (const p of POWERS) {
@@ -138,6 +146,7 @@ export class Hud {
     setText(this.cash, w.config.mode === 'sandbox' ? '∞' : '$' + fmt(w.cash));
     const last = DIFFICULTIES[w.config.difficulty].lastRound;
     setText(this.roundEl, `Round ${Math.max(1, w.round)}${w.round > last ? '' : ' / ' + last}`);
+    if (w.config.mode === 'bossEvent') this.updateBoss();
     setText(this.speedBtn, speed > 1 ? '3×' : '1×'); setCls(this.speedBtn, 'on', speed > 1);
     setCls(this.autoBtn, 'on', w.autoStart);
     setCls(this.startBtn, 'running', w.roundActive);
@@ -272,6 +281,20 @@ export class Hud {
     if (sell) { setText(sell, w.config.mode === 'purist' ? 'No selling (Purist)' : `Sell  $${fmt(w.sellPrice(d))}`); setCls(sell, 'blocked', w.config.mode === 'purist'); }
     const bank = this.q('bank');
     if (bank) { bank.style.display = d.bank > 0 ? '' : 'none'; setText(bank, `Withdraw vault  $${fmt(d.bank)}`); }
+  }
+
+  private updateBoss() {
+    let boss: Balloon | null = null;
+    for (const b of this.world.balloons) if (b.alive && b.bossTier) { boss = b; break; }
+    if (!boss) { if (this.bossKey) { this.bossEl.style.display = 'none'; this.bossKey = ''; } return; }
+    const frac = Math.max(0, boss.hp / boss.maxHp);
+    const key = `${boss.id}|${Math.round(frac * 400)}|${boss.shieldTicks > 0 ? 1 : 0}`;
+    if (key === this.bossKey) return;
+    if (!this.bossKey) this.bossEl.style.display = '';
+    this.bossKey = key;
+    setText(this.bossName, `Puffington, the Patchwork King · Tier ${boss.bossTier}${boss.shieldTicks > 0 ? ' · SHIELDED' : ''}`);
+    this.bossFill.style.width = (frac * 100).toFixed(1) + '%';
+    this.bossEl.classList.toggle('shielded', boss.shieldTicks > 0);
   }
 
   toast(text: string, ms = 1600) {

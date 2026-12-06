@@ -21,6 +21,7 @@ export const MODES: Record<SubMode, ModeInfo> = {
   halfCash: { name: 'Half Cash', desc: 'All cash earned is halved.' },
   endlessRush: { name: 'Endless Rush', desc: 'Rounds start automatically, one right after the other.' },
   sandbox: { name: 'Sandbox', desc: 'Unlimited cash, spawn any balloon, experiment freely.' },
+  bossEvent: { name: 'Boss Event', desc: 'Puffington, the Patchwork King floats in every 20 rounds, tougher each time. He sheds escort waves and raises a shield as he deflates, shrugs off stuns and slows, and if he reaches the exit the game is over.' },
 };
 
 export const START_CASH = 650;

@@ -196,13 +196,31 @@ export class Game {
       case 'bark': { const h = this.world.defenders.find((d) => d.isHero); if (h) { const s = this.opts.renderer.worldToScreen(h.x, h.y, 50); this.hud.bark(ev.text, s.x, s.y); } break; }
       case 'ability': a.play('ability'); break;
       case 'crate': a.play('crate', { volume: 0.5 }); break;
+      case 'bossSpawn': a.play('upgradeBig'); this.hud.toast(`Puffington, the Patchwork King (Tier ${ev.tier}) floats in!`, 3200); this.updateMusic(); break;
+      case 'bossPhase': {
+        a.play('explosion', { volume: 0.8 }); a.play('freeze', { volume: 0.5 });
+        this.effects.ring(ev.x, ev.y, 160, 0x7af0ff);
+        this.hud.toast(ev.phase < 3 ? 'The King patches himself up: shield raised, escorts released!' : 'Last patch! He is furious and calls his escorts!', 2400);
+        break;
+      }
+      case 'bossDefeated': {
+        a.play('popBlimp'); a.play('victory', { volume: 0.6 });
+        this.effects.ring(ev.x, ev.y, 220, 0xffd23f);
+        const s = this.opts.renderer.worldToScreen(ev.x, ev.y, 60);
+        if (ev.bounty) this.hud.floatText('+$' + ev.bounty, s.x, s.y, '#ffd23f');
+        this.hud.toast(`The Patchwork King is popped! Tier ${ev.tier} defeated.`, 3200);
+        this.updateMusic();
+        break;
+      }
       case 'error': a.play('error', { volume: 0.5 }); this.hud.toast(ev.msg); break;
     }
   }
 
   private updateMusic() {
     const r = this.world.round;
-    const want = r >= 95 ? 'boss' : r >= 46 ? 'intense' : 'calm';
+    const w = this.world;
+    const bossUp = w.config.mode === 'bossEvent' && w.balloons.some((b) => b.alive && b.bossTier > 0);
+    const want = bossUp || r >= 95 ? 'boss' : r >= 46 ? 'intense' : 'calm';
     if (want !== this.musicTrack) { this.musicTrack = want; this.opts.audio.music(want); }
   }
 

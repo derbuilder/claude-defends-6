@@ -8,10 +8,13 @@ import { outlineMaterialRelative, outlineGeometry, residentAnchor } from './rend
 
 const CAP = 4096;
 const KIND: Partial<Record<BalloonType, number>> = { zebra: 1, rainbow: 2, ceramic: 3, lead: 4, white: 5, black: 6 };
-const BLIMP_POOL: Partial<Record<BalloonType, number>> = { hauler: 48, bruiser: 20, colossus: 12, phantom: 40, leviathan: 4 };
+const BLIMP_POOL: Partial<Record<BalloonType, number>> = { hauler: 48, bruiser: 20, colossus: 12, phantom: 40, leviathan: 4, boss: 2 };
 
 export class BalloonLayer {
   readonly group = new THREE.Group();
+  private shields: THREE.Mesh[] = [];
+  private shieldMat!: THREE.MeshBasicMaterial;
+  private shieldsUsed = 0;
   private mesh: THREE.InstancedMesh;
   private outline: THREE.InstancedMesh;
   private shadow: THREE.InstancedMesh;
@@ -75,6 +78,11 @@ export class BalloonLayer {
       this.blimps.set(type, { meshes, outlines, geos, ogeos, used: 0 });
       for (let st = 1; st < 4; st++) this.group.add(residentAnchor(geos[st], mat2), residentAnchor(ogeos[st], omat));
     }
+    // boss shield bubbles (pooled)
+    const shieldGeo = new THREE.SphereGeometry(1, 28, 18);
+    const shieldMat = new THREE.MeshBasicMaterial({ color: 0x7af0ff, transparent: true, opacity: 0.28, depthWrite: false, blending: THREE.AdditiveBlending });
+    for (let i = 0; i < 2; i++) { const sm = new THREE.Mesh(shieldGeo, shieldMat); sm.visible = false; this.shields.push(sm); this.group.add(sm); }
+    this.shieldMat = shieldMat;
     const bar = new THREE.PlaneGeometry(1, 1);
     this.barBg = new THREE.InstancedMesh(bar, new THREE.MeshBasicMaterial({ color: 0x1b1420, depthTest: false, transparent: true, opacity: 0.85 }), 128);
     this.barFg = new THREE.InstancedMesh(bar, new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false }), 128);
@@ -95,6 +103,7 @@ export class BalloonLayer {
     const info = this.info.array as Float32Array;
     let n = 0, nh = 0;
     for (const [, p] of this.blimps) p.used = 0;
+    this.shieldsUsed = 0;
     let bars = 0;
     for (const b of world.balloons) {
       if (!b.alive) continue;
@@ -131,6 +140,8 @@ export class BalloonLayer {
     this.mesh.instanceColor!.needsUpdate = true; this.info.needsUpdate = true;
     // hide unused blimp meshes
     for (const [, p] of this.blimps) for (let i = p.used; i < p.meshes.length; i++) p.meshes[i].visible = false;
+    for (let i = this.shieldsUsed; i < this.shields.length; i++) this.shields[i].visible = false;
+    this.shieldMat.opacity = 0.2 + 0.12 * Math.sin(this.time * 9);
     this.barBg.count = bars; this.barFg.count = bars;
     this.barBg.instanceMatrix.needsUpdate = true; this.barFg.instanceMatrix.needsUpdate = true; this.barFg.instanceColor!.needsUpdate = true;
   }
@@ -147,14 +158,18 @@ export class BalloonLayer {
     const t = world.tracks[b.track];
     const bob = Math.sin(this.time * 1.6 + b.id) * 2;
     m.position.set(x, 30 + b.radius * 0.5 + bob, z);
+    if (b.shieldTicks > 0 && this.shieldsUsed < this.shields.length) {
+      const sm = this.shields[this.shieldsUsed++];
+      sm.visible = true; sm.position.copy(m.position); sm.scale.setScalar(b.radius * (1.45 + 0.04 * Math.sin(this.time * 6)));
+    }
     // smooth heading
     const target = -t.angle(b.dist);
     let cur = m.rotation.y;
     let d = target - cur; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
     cur += d * 0.2; m.rotation.y = cur;
     m.rotation.z = Math.sin(this.time * 1.3 + b.id) * 0.04;
-    // health bar
-    if (bars < 128) {
+    // health bar (the boss has its own bar in the HUD top bar)
+    if (bars < 128 && !b.bossTier) {
       const w = b.radius * 1.8;
       this.v.set(x, m.position.y + b.radius * 1.1 + 10, z);
       this.q.copy(this.camera.quaternion);

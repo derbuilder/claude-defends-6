@@ -26,6 +26,33 @@ export interface DataRegistry {
 
 interface Dot { dmg: number; interval: number; timer: number; ticks: number; type: DamageType; owner: Defender | null }
 
+// ---------------------------------------------------------------------------
+// Boss Event: Puffington, the Patchwork King
+// ---------------------------------------------------------------------------
+export const BOSS_EVERY = 20;
+const BOSS_SHIELD_TICKS = 150;
+/** While shielded the boss takes 1/BOSS_SHIELD_DIV damage. */
+const BOSS_SHIELD_DIV = 5;
+const BOSS_BOUNTY = 400;
+const BOSS_BASE_HP = [450, 4000, 22000, 55000, 120000];
+const BOSS_DIFF_MUL: Record<string, number> = { breeze: 0.7, steady: 1, brutal: 1.15, nightmare: 1.0 };
+export function bossTierFor(round: number): number { return Math.max(1, Math.floor(round / BOSS_EVERY)); }
+export function bossHp(tier: number, difficulty: string): number {
+  const base = tier <= BOSS_BASE_HP.length ? BOSS_BASE_HP[tier - 1] : BOSS_BASE_HP[BOSS_BASE_HP.length - 1] * Math.pow(2.2, tier - BOSS_BASE_HP.length);
+  return Math.round(base * (BOSS_DIFF_MUL[difficulty] ?? 1));
+}
+/** Escort wave shed at each phase (1..3) for a boss tier. */
+export function bossEscort(tier: number, phase: number): { type: BalloonType; count: number; fortified?: boolean; camo?: boolean }[] {
+  switch (Math.min(tier, 5)) {
+    // escorts match what the regular rounds throw at that point of the game (r20 / r40 / r60 / r80 / r100)
+    case 1: return [{ type: 'black', count: 1 + phase }, { type: 'white', count: phase }];
+    case 2: return [{ type: 'zebra', count: 2 + phase }, ...(phase === 3 ? [{ type: 'rainbow' as BalloonType, count: 2 }] : [])];
+    case 3: return [{ type: 'ceramic', count: 2 + phase }, ...(phase === 3 ? [{ type: 'hauler' as BalloonType, count: 1 }] : [])];
+    case 4: return [{ type: 'ceramic', count: 3 + phase, fortified: true }, { type: 'hauler', count: phase }];
+    default: return [{ type: 'hauler', count: 1 + phase }, { type: 'phantom', count: phase }, ...(phase === 3 ? [{ type: 'bruiser' as BalloonType, count: 1 }] : [])];
+  }
+}
+
 export class Balloon {
   id = 0; type: BalloonType = 'red'; hp = 1; maxHp = 1; dist = 0; track = 0;
   camo = false; regrow = false; fortified = false; origType: BalloonType = 'red'; regrowTimer = 0;
@@ -33,6 +60,8 @@ export class Balloon {
   alive = false; spawnProj = -1; x = 0; y = 0; prevX = 0; prevY = 0; radius = 9; isBlimp = false; rank = 1;
   /** progress 0..1 along its track (for targeting & UI) */
   progress = 0;
+  /** Boss Event: tier (1..), phases triggered (0..3), shield ticks left, damage accumulator while shielded. */
+  bossTier = 0; bossPhase = 0; shieldTicks = 0; shieldAcc = 0;
 }
 
 export type Flight = 'straight' | 'boomerang' | 'homing' | 'lob' | 'static';
@@ -55,7 +84,7 @@ export class Defender {
 export interface Crate { id: number; x: number; y: number; value: number; ttl: number; owner: number }
 
 export interface WorldStats {
-  pops: number; cashEarned: number; livesLost: number; rbeLeaked: number; leaks: number; blimpsPopped: number; defendersPlaced: number;
+  pops: number; cashEarned: number; livesLost: number; rbeLeaked: number; leaks: number; bossesDefeated: number; blimpsPopped: number; defendersPlaced: number;
   upgradesBought: number; tier5Bought: number; abilitiesUsed: number; continuesUsed: number; popsByDef: Record<string, number>;
   incomePerRound: number[];
 }
@@ -87,7 +116,7 @@ export class World {
   emitEvents = true;
   cursorX = MAP_W / 2; cursorY = MAP_H / 2;
   removedObstacles = new Set<string>();
-  stats: WorldStats = { pops: 0, cashEarned: 0, livesLost: 0, rbeLeaked: 0, leaks: 0, blimpsPopped: 0, defendersPlaced: 0, upgradesBought: 0, tier5Bought: 0, abilitiesUsed: 0, continuesUsed: 0, popsByDef: {}, incomePerRound: [] };
+  stats: WorldStats = { pops: 0, cashEarned: 0, livesLost: 0, rbeLeaked: 0, leaks: 0, bossesDefeated: 0, blimpsPopped: 0, defendersPlaced: 0, upgradesBought: 0, tier5Bought: 0, abilitiesUsed: 0, continuesUsed: 0, popsByDef: {}, incomePerRound: [] };
   log: LoggedCommand[] = [];
   heroPlaced = false;
   globalSlowTicks = 0; globalRapidTicks = 0;
@@ -401,6 +430,12 @@ export class World {
     const base = this.tick;
     const startAt = this.spawnQueue.length > this.spawnIdx ? Math.max(base, this.spawnQueue[this.spawnQueue.length - 1].tick + 30) : base;
     for (const e of entries) this.spawnQueue.push({ tick: startAt + e.tick, e, round: this.round });
+    if (this.config.mode === 'bossEvent' && this.round % BOSS_EVERY === 0) {
+      // the boss floats in shortly after the round's first wave, on track 0
+      const be: SpawnEntry = { tick: 150, type: 'boss', camo: false, regrow: false, fortified: false, track: 0 };
+      this.spawnQueue.push({ tick: startAt + 150, e: be, round: this.round });
+      this.spawnQueue.sort((a, b) => a.tick - b.tick);
+    }
     this.roundActive = true; this.spawning = true;
     this.roundIncome = 0;
     if (this.emitEvents) this.events.push({ e: 'roundStart', round: this.round });
@@ -415,7 +450,8 @@ export class World {
       if (this.lastSpawnTick === this.tick && this.lastSpawnTrack === e.track) { this.sameTickCount++; d = -6 * this.sameTickCount; }
       else { this.sameTickCount = 0; }
       this.lastSpawnTick = this.tick; this.lastSpawnTrack = e.track;
-      this.spawnBalloon(e.type, mods, e.track, d, -1, e.type, round);
+      const sb = this.spawnBalloon(e.type, mods, e.track, d, -1, e.type, round);
+      if (sb.type === 'boss' && this.emitEvents) this.events.push({ e: 'bossSpawn', tier: sb.bossTier, hp: sb.maxHp, id: sb.id });
     }
     if (this.spawnIdx >= q.length && this.spawning) {
       this.spawning = false;
@@ -494,6 +530,8 @@ export class World {
     b.camo = !!mods.camo || !!def.innateCamo; b.regrow = !!mods.regrow && !def.isBlimp; b.origType = origType;
     b.regrowTimer = REGROW_TICKS; b.slowFactor = 1; b.slowTicks = 0; b.freezeTicks = 0; b.stunTicks = 0; b.dots = null;
     b.alive = true; b.spawnProj = projId; b.radius = def.radius; b.isBlimp = def.isBlimp; b.rank = BALLOON_RANK[type];
+    b.bossTier = 0; b.bossPhase = 0; b.shieldTicks = 0; b.shieldAcc = 0;
+    if (type === 'boss') { b.bossTier = bossTierFor(r); b.hp = b.maxHp = bossHp(b.bossTier, this.config.difficulty); }
     const t = this.tracks[b.track];
     b.dist = distOffset; // may be negative for same-tick spawns: queued just behind the entry (Track clamps positions)
     b.x = t.x(b.dist); b.y = t.y(b.dist); b.prevX = b.x; b.prevY = b.y; b.progress = b.dist / t.length;
@@ -509,6 +547,22 @@ export class World {
     // children keep slow (not freeze/stun) for a natural feel
     if (parent.slowTicks > 0) { b.slowFactor = parent.slowFactor; b.slowTicks = parent.slowTicks; }
     return b;
+  }
+
+  /** Boss crosses a 25% HP gate: sheds an escort wave behind it and raises a shield. */
+  private bossPhase(b: Balloon) {
+    b.bossPhase++;
+    b.shieldTicks = BOSS_SHIELD_TICKS; b.shieldAcc = 0;
+    const esc = bossEscort(b.bossTier, b.bossPhase);
+    // reinforcements enter from the start of the boss's track (they face the whole defence), 20 ticks apart
+    let k = 0;
+    for (const g of esc) for (let i = 0; i < g.count; i++) {
+      const e: SpawnEntry = { tick: 0, type: g.type, camo: !!g.camo, regrow: false, fortified: !!g.fortified, track: b.track };
+      this.spawnQueue.push({ tick: this.tick + 1 + 20 * k++, e, round: this.round });
+    }
+    this.spawnQueue.sort((x, y) => x.tick - y.tick);
+    this.spawning = true;
+    if (this.emitEvents) this.events.push({ e: 'bossPhase', phase: b.bossPhase, x: b.x, y: b.y });
   }
 
   private releaseBalloon(b: Balloon) { b.alive = false; b.dots = null; this.balloonPool.push(b); }
@@ -545,6 +599,7 @@ export class World {
           }
         }
       }
+      if (b.shieldTicks > 0) b.shieldTicks--;
       // movement
       let mv = BASE_SPEED * def.speed * sm;
       if (b.freezeTicks > 0) { b.freezeTicks--; mv = 0; }
@@ -559,7 +614,7 @@ export class World {
   }
 
   private leak(b: Balloon) {
-    const lost = leakLives(b.type, b.fortified, b.hp);
+    const lost = b.type === 'boss' ? Math.max(1, this.lives) : leakLives(b.type, b.fortified, b.hp);
     b.alive = false;
     this.stats.leaks++; this.stats.rbeLeaked += lost;
     if (this.config.mode === 'sandbox') { if (this.emitEvents) this.events.push({ e: 'leak', type: b.type, lives: 0 }); return; }
@@ -591,6 +646,14 @@ export class World {
     if (!b.alive || dmg <= 0) return;
     if (b.camo && !camoOk) return;
     if (isImmune(b.type, type)) return;
+    if (b.bossTier) {
+      if (b.shieldTicks > 0) { b.shieldAcc += dmg; dmg = Math.floor(b.shieldAcc / BOSS_SHIELD_DIV); b.shieldAcc -= dmg * BOSS_SHIELD_DIV; if (dmg <= 0) return; }
+      // phase gates: damage never skips past the next 25% threshold — the boss sheds escorts and shields there
+      if (b.bossPhase < 3) {
+        const gate = Math.ceil(b.maxHp * (0.75 - 0.25 * b.bossPhase));
+        if (b.hp - dmg <= gate) { const take = b.hp - gate; if (take > 0) { b.hp -= take; this.creditPops(owner, take, b); } this.bossPhase(b); return; }
+      }
+    }
     if (dmg < b.hp) {
       b.hp -= dmg;
       this.creditPops(owner, dmg, b);
@@ -609,6 +672,12 @@ export class World {
     this.addPopCash(owner);
     if (def.isBlimp) {
       this.stats.blimpsPopped++;
+      if (b.bossTier) {
+        const bounty = this.config.mode === 'purist' ? 0 : BOSS_BOUNTY * b.bossTier;
+        if (bounty) this.addCash(bounty, owner);
+        this.stats.bossesDefeated++;
+        if (this.emitEvents) this.events.push({ e: 'bossDefeated', tier: b.bossTier, bounty, x: b.x, y: b.y });
+      }
       if (this.emitEvents) {
         this.events.push({ e: 'blimpPop', x: b.x, y: b.y, type: b.type });
         const hero = this.defenders.find((d) => d.isHero);
@@ -1002,7 +1071,7 @@ export class World {
         else if (b.dots.length < 4) b.dots.push({ dmg: a.dot.damage, interval: a.dot.interval, timer: a.dot.interval, ticks: a.dot.ticks, type: a.dot.dmgType, owner });
       }
       if (a.knockback && !b.isBlimp) { b.dist = Math.max(0, b.dist - a.knockback); }
-      else if (a.knockback && b.isBlimp && b.type !== 'leviathan') { b.dist = Math.max(0, b.dist - a.knockback * 0.25); }
+      else if (a.knockback && b.isBlimp && b.type !== 'leviathan' && b.type !== 'boss') { b.dist = Math.max(0, b.dist - a.knockback * 0.25); }
     }
     const dmg = this.dmgVs(a, b);
     const before = owner ? owner.pops : 0;

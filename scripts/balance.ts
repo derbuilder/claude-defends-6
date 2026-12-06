@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
-import type { BalloonType, Difficulty } from '../src/sim/types';
+import type { BalloonType, Difficulty, SubMode } from '../src/sim/types';
 import { DIFFICULTIES, popIncomeMilli, roundBonus } from '../src/sim/economy';
 import { BALLOONS, rbeOf } from '../src/sim/balloons';
 import { AUTHORED, roundRbe, roundDef } from '../src/sim/rounds';
@@ -19,7 +19,7 @@ const DIFFS: Difficulty[] = ['breeze', 'steady', 'brutal', 'nightmare'];
 const JOB_WALL_MS = 240_000;
 
 type Job =
-  | { id: number; kind: 'game'; map: string; difficulty: Difficulty; strategy: string; seed: number }
+  | { id: number; kind: 'game'; map: string; difficulty: Difficulty; strategy: string; seed: number; mode: SubMode }
   | { id: number; kind: 'tier2'; defId: string; combo: string; map: string; seed: number };
 
 type Slim = Omit<GameReport, 'log' | 'summary'> & { summary?: undefined };
@@ -27,7 +27,7 @@ interface JobResult { id: number; ok: boolean; err?: string; report?: Slim; time
 
 function runJob(j: Job): Slim {
   const r = j.kind === 'game'
-    ? runGame({ map: j.map, difficulty: j.difficulty, mode: 'standard', strategy: j.strategy, seed: j.seed, maxTicksPerRound: 60 * 60 * 8 })
+    ? runGame({ map: j.map, difficulty: j.difficulty, mode: j.mode ?? 'standard', strategy: j.strategy, seed: j.seed, maxTicksPerRound: 60 * 60 * 10 })
     : runGame({ map: j.map, difficulty: 'steady', mode: 'sandbox', strategy: `singleTier2:${j.defId}:${j.combo}`, seed: j.seed, rounds: 80, stopOnLeak: true, heroId: null, maxTicksPerRound: 60 * 60 * 6 });
   const { log: _l, summary: _s, ...rest } = r;
   void _l; void _s;
@@ -116,12 +116,13 @@ async function main() {
   const diffs = (arg('difficulties') ?? DIFFS.join(',')).split(',') as Difficulty[];
   const strats = (arg('strategies') ?? STRATEGY_NAMES.join(',')).split(',');
   const seed = Number(arg('seed') ?? 1);
-  const tier2 = arg('no-tier2') === undefined;
+  const mode = (arg('mode') ?? 'standard') as SubMode;
+  const tier2 = arg('no-tier2') === undefined && mode === 'standard';
   const workers = Number(arg('workers') ?? Math.max(1, Math.min(cpus().length - 1, 15)));
   const jobs: Job[] = [];
   let id = 0;
   // tier2 jobs first-ish are short; interleave long games first for better packing
-  for (const d of ['nightmare', 'brutal', 'steady', 'breeze'] as Difficulty[]) if (diffs.includes(d)) for (const m of maps) for (const s of strats) if (strategiesFor(d).includes(s)) jobs.push({ id: id++, kind: 'game', map: m, difficulty: d, strategy: s, seed });
+  for (const d of ['nightmare', 'brutal', 'steady', 'breeze'] as Difficulty[]) if (diffs.includes(d)) for (const m of maps) for (const s of strats) if (strategiesFor(d).includes(s)) jobs.push({ id: id++, kind: 'game', map: m, difficulty: d, strategy: s, seed, mode });
   if (tier2) for (const def of DEFENDER_IDS) for (const c of TIER2_COMBOS) jobs.push({ id: id++, kind: 'tier2', defId: def, combo: c.join('-'), map: 'picnic-park', seed });
   console.log(`balance: ${jobs.length} jobs on ${workers} workers`);
   const results = await runPool(jobs, workers, (j, r, done) => {
@@ -132,11 +133,12 @@ async function main() {
   });
   const wall = performance.now() - t0;
   const md = buildReport(jobs, results, { maps, diffs, strats, seed, wall, workers, tier2 });
-  mkdirSync('reports/balance', { recursive: true });
-  writeFileSync('reports/balance/balance-report.md', md.text);
-  writeFileSync('reports/balance/balance-report.json', JSON.stringify(md.json, null, 1));
+  const dir = mode === 'standard' ? 'reports/balance' : `reports/balance-${mode}`;
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(`${dir}/balance-report.md`, (mode === 'standard' ? '' : `> Mode: **${mode}**\n\n`) + md.text);
+  writeFileSync(`${dir}/balance-report.json`, JSON.stringify(md.json, null, 1));
   console.log(md.summaryLines.join('\n'));
-  console.log(`wrote reports/balance/balance-report.md (+ .json) in ${(wall / 1000).toFixed(1)} s`);
+  console.log(`wrote ${dir}/balance-report.md (+ .json) in ${(wall / 1000).toFixed(1)} s`);
 }
 
 interface Ctx { maps: string[]; diffs: Difficulty[]; strats: string[]; seed: number; wall: number; workers: number; tier2: boolean }
@@ -230,6 +232,7 @@ function buildReport(jobs: Job[], results: Map<number, JobResult>, ctx: Ctx) {
   for (const m of ctx.maps) for (const d of ctx.diffs) for (const s of ctx.strats) {
     const g = games.find((x) => x.j.map === m && x.j.difficulty === d && x.j.strategy === s);
     const r = g?.r?.report;
+    if (!g) continue; // strategy not run on this difficulty (Nightmare specialists)
     if (!r) { L.push(`| ${m} | ${d} | ${s} | | ERROR: ${(g?.r?.err ?? 'missing').split('\n')[0]} | | | | | | | |`); continue; }
     L.push(`| ${m} | ${d} | ${s} | ${r.heroId ?? '-'} | ${r.roundsReached}${r.stuck ? ' (stuck)' : ''} | ${r.won ? '**yes**' : 'no'} | ${r.lives}/${r.startLives} | ${r.firstLeakRound ?? '-'} | ${fmt(r.totalIncome)} | ${fmt(r.cashPerRound[r.cashPerRound.length - 1] ?? 0)} | ${fmt(r.ticksPerSec)} | ${(r.wallMs / 1000).toFixed(1)} |`);
   }

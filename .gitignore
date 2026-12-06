@@ -10,3 +10,5 @@ coverage/
 reports/tmp/
 dist-playtest/
 reports/playtest/*.png
+.claude/worktrees/
+dist-qa/

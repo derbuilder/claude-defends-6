@@ -10,11 +10,11 @@ const SPEC_CHILDREN: Record<BalloonType, string> = {
   red: '', blue: 'red', green: 'blue', yellow: 'green', pink: 'yellow', black: 'pink,pink', white: 'pink,pink', purple: 'pink,pink',
   lead: 'black,black', zebra: 'black,white', rainbow: 'zebra,zebra', ceramic: 'rainbow,rainbow',
   hauler: 'ceramic,ceramic,ceramic,ceramic', bruiser: 'hauler,hauler,hauler,hauler', colossus: 'bruiser,bruiser,bruiser,bruiser',
-  phantom: 'ceramic,ceramic,ceramic,ceramic,ceramic,ceramic', leviathan: 'colossus,colossus,phantom,phantom,phantom',
+  phantom: 'ceramic,ceramic,ceramic,ceramic,ceramic,ceramic', leviathan: 'colossus,colossus,phantom,phantom,phantom', boss: '',
 };
 const SPEC_IMMUNE: Record<BalloonType, DamageType[]> = {
   red: [], blue: [], green: [], yellow: [], pink: [], black: ['explosive'], white: ['cold'], purple: ['fire', 'energy', 'plasma'],
-  lead: ['sharp'], zebra: ['explosive', 'cold'], rainbow: [], ceramic: [], hauler: [], bruiser: [], colossus: [], phantom: ['sharp', 'explosive'], leviathan: [],
+  lead: ['sharp'], zebra: ['explosive', 'cold'], rainbow: [], ceramic: [], hauler: [], bruiser: [], colossus: [], phantom: ['sharp', 'explosive'], leviathan: [], boss: [],
 };
 
 describe('balloons', () => {
@@ -28,6 +28,7 @@ describe('balloons', () => {
   });
   it('every balloon spawns the right children at the same track position', () => {
     for (const t of BALLOON_TYPES) {
+      if (t === 'boss') continue; // the boss has phases instead of children (tests/boss.test.ts)
       const w = testWorld({ mode: 'sandbox' });
       const b = w.spawnBalloon(t, {}, 0, 0, -1, t);
       b.dist = 400; b.x = 400 - 60; // dist only matters for position
