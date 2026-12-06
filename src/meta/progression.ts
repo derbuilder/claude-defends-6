@@ -101,6 +101,8 @@ export interface GameResult {
   roundReached: number; totalRounds: number; popsByDefender: Record<string, number>; totalPops: number;
   cashEarned: number; livesLost: number; blimpsPopped: number; defendersPlaced: number; upgradesBought: number;
   tier5Bought: number; abilitiesUsed: number; heroId: string | null; continuesUsed: number; playTimeSec: number;
+  /** Boss Event: Patchwork Kings popped this game (optional for older callers). */
+  bossesDefeated?: number;
 }
 
 export interface Rewards { shells: number; xp: Record<string, number>; medal: string | null; newBest: boolean }
@@ -156,6 +158,7 @@ export function applyRewards(save: SaveData, result: GameResult, rewards: Reward
     st.totalPops += Math.floor(safeNum(result.totalPops));
     st.highestRound = Math.max(st.highestRound, Math.floor(safeNum(result.roundReached)));
     st.blimpsPopped += Math.floor(safeNum(result.blimpsPopped));
+    st.bossesDefeated = Math.floor(safeNum(st.bossesDefeated)) + Math.floor(safeNum(result.bossesDefeated ?? 0));
     st.defendersPlaced += Math.floor(safeNum(result.defendersPlaced));
     st.upgradesBought += Math.floor(safeNum(result.upgradesBought));
     st.tier5Bought += Math.floor(safeNum(result.tier5Bought));

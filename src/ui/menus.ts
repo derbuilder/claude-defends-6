@@ -758,6 +758,7 @@ export class Menus {
     const rows: [string, string, string][] = [
       ['Balloons popped', fmt(st.totalPops), 'dart'],
       ['Blimps popped', fmt(st.blimpsPopped), 'missile'],
+      ['Bosses popped', fmt(st.bossesDefeated ?? 0), 'crown'],
       ['Games played', fmt(st.gamesPlayed), 'flag'],
       ['Games won', `${fmt(st.gamesWon)} (${winRate}%)`, 'crown'],
       ['Highest round', fmt(st.highestRound), 'clock'],

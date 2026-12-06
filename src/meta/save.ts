@@ -18,7 +18,7 @@ export interface Settings {
 export interface Stats {
   totalPops: number; gamesPlayed: number; gamesWon: number; highestRound: number; blimpsPopped: number;
   defendersPlaced: number; upgradesBought: number; tier5Bought: number; cashEarned: number; abilitiesUsed: number;
-  livesLost: number; playTimeSec: number; continuesUsed: number;
+  livesLost: number; playTimeSec: number; continuesUsed: number; bossesDefeated: number;
 }
 
 export interface MidGame { log: InputLog; savedAt: number; mapId: string; round: number }
@@ -45,7 +45,7 @@ export interface SaveData {
 
 export const STAT_KEYS: (keyof Stats)[] = [
   'totalPops', 'gamesPlayed', 'gamesWon', 'highestRound', 'blimpsPopped', 'defendersPlaced', 'upgradesBought',
-  'tier5Bought', 'cashEarned', 'abilitiesUsed', 'livesLost', 'playTimeSec', 'continuesUsed',
+  'tier5Bought', 'cashEarned', 'abilitiesUsed', 'livesLost', 'playTimeSec', 'continuesUsed', 'bossesDefeated',
 ];
 
 export function defaultSettings(): Settings {

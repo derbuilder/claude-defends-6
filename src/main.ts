@@ -143,7 +143,7 @@ function resultOf(g: Game, won: boolean): GameResult {
     roundReached: w.round, totalRounds: DIFFICULTIES[w.config.difficulty].lastRound, popsByDefender: { ...w.stats.popsByDef },
     totalPops: w.stats.pops, cashEarned: w.stats.cashEarned, livesLost: w.stats.livesLost, blimpsPopped: w.stats.blimpsPopped,
     defendersPlaced: w.stats.defendersPlaced, upgradesBought: w.stats.upgradesBought, tier5Bought: w.stats.tier5Bought,
-    abilitiesUsed: w.stats.abilitiesUsed, heroId: w.config.heroId ?? null, continuesUsed, playTimeSec: Math.round((performance.now() - playStart) / 1000),
+    abilitiesUsed: w.stats.abilitiesUsed, bossesDefeated: w.stats.bossesDefeated, heroId: w.config.heroId ?? null, continuesUsed, playTimeSec: Math.round((performance.now() - playStart) / 1000),
   };
 }
 

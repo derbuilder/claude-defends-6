@@ -239,8 +239,8 @@ describe('progression', () => {
 
 describe('achievements', () => {
   it('exactly 30 with unique ids', () => {
-    expect(ACHIEVEMENTS.length).toBe(30);
-    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(30);
+    expect(ACHIEVEMENTS.length).toBe(32);
+    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(32);
     for (const a of ACHIEVEMENTS) {
       expect(a.name.length).toBeGreaterThan(0);
       expect(a.shells).toBeGreaterThan(0);

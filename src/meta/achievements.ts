@@ -1,4 +1,4 @@
-// 30 original achievements. Call checkAchievements AFTER applyRewards so stats include the last game.
+// 32 original achievements. Call checkAchievements AFTER applyRewards so stats include the last game.
 import type { GameResult } from './progression';
 import { cloneSave, type SaveData } from './save';
 import { SKILL_NODES } from './skilltree';
@@ -47,6 +47,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'skills_15', name: 'Eager Student', desc: 'Unlock 15 skill tree nodes.', shells: 60, icon: 'leaf', check: (s) => s.skills.length >= 15 },
   { id: 'skills_all', name: 'Grand Strategist', desc: 'Unlock every skill tree node.', shells: 300, icon: 'sun', check: (s) => SKILL_NODES.every((n) => s.skills.includes(n.id)) },
   { id: 'heroes_3', name: 'Hero Club', desc: 'Unlock 3 heroes with Shells.', shells: 60, icon: 'paw', check: (s) => s.heroesOwned.length >= 3 },
+  { id: 'boss_first', name: 'Royal Pain', desc: 'Pop Puffington, the Patchwork King in the Boss Event.', shells: 60, icon: 'crown', check: (s) => (s.stats.bossesDefeated ?? 0) >= 1 },
+  { id: 'boss_win', name: 'Long Live the Otters', desc: 'Win a Boss Event game.', shells: 150, icon: 'crown', check: (_s, r) => won(r) && r.mode === 'bossEvent' },
   { id: 'second_wind', name: 'Second Wind', desc: 'Win a game after using a continue.', shells: 40, icon: 'wind', check: (_s, r) => won(r) && r.continuesUsed > 0 },
 ];
 

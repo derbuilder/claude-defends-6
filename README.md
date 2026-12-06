@@ -12,8 +12,8 @@ Built with TypeScript, Three.js and Vite. The simulation is fully deterministic 
 - **17 balloon types**: Red, Blue, Green, Yellow, Pink, Black, White, Purple, Lead, Zebra, Rainbow, Ceramic and the blimps Hauler, Bruiser, Colossus, Phantom and Leviathan. Camo, Regrow and Fortified modifiers stack on any balloon.
 - **6 maps**: Picnic Park, Gull Harbour, Dustbowl Canyon, Frostvale Village, Cinderworks and Skyreach Isles (two tracks).
 - **100 authored rounds** (80 on Breeze/Steady), then endless freeplay with ramping blimp HP and speed.
-- **Difficulties:** Breeze, Steady, Brutal and Nightmare. **Modes:** Purist Run, Reverse Flow, Primary/Military/Magic Only, Double Health, Half Cash, Endless Rush and Sandbox.
-- **Meta progression:** defender XP unlocks tiers 3–5, Shells currency, heroes and skins, one-time powers, a 60-node skill tree, 30 achievements, medals, statistics, save export/import, and mid-game save/resume.
+- **Difficulties:** Breeze, Steady, Brutal and Nightmare. **Modes:** Purist Run, Reverse Flow, Primary/Military/Magic Only, Double Health, Half Cash, Endless Rush, Sandbox and **Boss Event** (Puffington, the Patchwork King floats in every 20 rounds: phase shields, escort reinforcements, and a lost game if he reaches the exit).
+- **Meta progression:** defender XP unlocks tiers 3–5, Shells currency, heroes and skins, one-time powers, a 60-node skill tree, 32 achievements, medals, statistics, save export/import, and mid-game save/resume.
 
 ## Controls
 | Action | Input |
