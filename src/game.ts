@@ -59,7 +59,7 @@ export class Game {
   private spotMode = false;
   private mouse = { px: -1, py: -1, x: -9999, y: -9999, inside: false };
   private lastCursor = { x: 0, y: 0, tick: -99 };
-  private pendingRemove: string | null = null;
+  private pendingRemove: string | null = null; private pendingRemoveAt = 0;
   private disposers: (() => void)[] = [];
   private canvas: HTMLCanvasElement;
   private lastFrame = 0;
@@ -281,10 +281,13 @@ export class Game {
   }
   usePower(p: PowerId) {
     if (this.world.config.mode === 'purist') { this.hud.toast('No powers in Purist Run'); return; }
-    if (!(this.hud.powerCounts[p] > 0)) { this.hud.toast('Buy powers with Shells in the main menu'); this.opts.audio.play('error'); return; }
-    if (p === 'instantDefender') { this.hud.toast('Click a spot to drop a free Pin Flinger (2-0-2)'); this.placing = { def: this.world.data.defenders['pinFlinger'], hero: null }; (this.placing as { power?: boolean }).power = true; return; }
-    if (!this.opts.consumePower(p)) return;
-    this.hud.powerCounts[p]--;
+    const sandbox = this.world.config.mode === 'sandbox'; // sandbox: powers are free and never consume your inventory
+    if (!sandbox && !(this.hud.powerCounts[p] > 0)) { this.hud.toast('Buy powers with Shells in the main menu'); this.opts.audio.play('error'); return; }
+    if (p === 'instantDefender') {
+      if (!this.world.canUseDefender('pinFlinger')) { this.hud.toast('Instant Defender drops a Pin Flinger, which this mode does not allow'); this.opts.audio.play('error'); return; }
+      this.hud.toast('Click a spot to drop a free Pin Flinger (2-0-2)'); this.placing = { def: this.world.data.defenders['pinFlinger'], hero: null }; (this.placing as { power?: boolean }).power = true; return;
+    }
+    if (!sandbox) { if (!this.opts.consumePower(p)) return; this.hud.powerCounts[p]--; }
     this.world.issue({ t: 'power', power: p });
     this.opts.audio.play('ability');
   }
@@ -332,7 +335,7 @@ export class Game {
     const needs = this.world.defenders.some((d) => d.def?.motion === 'cursor' || (d.def?.motion === 'heli' && d.targeting === 'follow'));
     if (!needs || !this.mouse.inside) return;
     const dx = this.mouse.x - this.lastCursor.x, dy = this.mouse.y - this.lastCursor.y;
-    if (dx * dx + dy * dy < 16 || this.world.tick - this.lastCursor.tick < 3) return;
+    if (dx * dx + dy * dy < 100 || this.world.tick - this.lastCursor.tick < 10) return; // ≤6 commands/s at 1x keeps the save log small
     this.lastCursor = { x: this.mouse.x, y: this.mouse.y, tick: this.world.tick };
     this.world.issue({ t: 'cursor', x: Math.round(this.mouse.x), y: Math.round(this.mouse.y) });
   }
@@ -356,11 +359,18 @@ export class Game {
       if (err) { this.hud.toast(err); this.opts.audio.play('error'); return; }
       if (!power && w.cash < price) { this.hud.toast('Not enough cash'); this.opts.audio.play('error'); return; }
       const rx = Math.round(x * 10) / 10, ry = Math.round(y * 10) / 10;
-      if (power) { if (this.opts.consumePower('instantDefender')) { this.hud.powerCounts.instantDefender--; w.issue({ t: 'power', power: 'instantDefender', x: rx, y: ry, def: 'pinFlinger' }); } this.placing = null; this.defenders.hideGhost(); return; }
+      if (power) {
+        const free = w.config.mode === 'sandbox';
+        if (free || this.opts.consumePower('instantDefender')) { if (!free) this.hud.powerCounts.instantDefender--; w.issue({ t: 'power', power: 'instantDefender', x: rx, y: ry, def: 'pinFlinger' }); }
+        this.placing = null; this.defenders.hideGhost(); return;
+      }
       if (def) w.issue({ t: 'place', def: def.id, x: rx, y: ry }); else w.issue({ t: 'placeHero', x: rx, y: ry });
       if (!shift || hero) { this.placing = null; this.defenders.hideGhost(); }
       return;
     }
+    // an obstacle clear needs two clicks on the same obstacle within a few seconds, nothing in between
+    const pendingObstacle = this.pendingRemove !== null && performance.now() - this.pendingRemoveAt < 3000 ? this.pendingRemove : null;
+    this.pendingRemove = null;
     // crates
     for (const c of w.crates) { const dx = c.x - x, dy = c.y - y; if (dx * dx + dy * dy < 22 * 22) { w.issue({ t: 'collect', crate: c.id }); const s = this.opts.renderer.worldToScreen(c.x, c.y, 10); this.hud.floatText(`+$${c.value}`, s.x, s.y, '#ffd23f'); this.opts.audio.play('cash'); return; } }
     // defenders (vehicles too)
@@ -377,8 +387,8 @@ export class Game {
       if (w.removedObstacles.has(o.id) || o.removeCost <= 0) continue;
       const dx = o.x - x, dy = o.y - y;
       if (dx * dx + dy * dy < o.radius * o.radius) {
-        if (this.pendingRemove === o.id) { w.issue({ t: 'removeObstacle', obstacle: o.id }); this.pendingRemove = null; setTimeout(() => { if (w.removedObstacles.has(o.id)) this.mapScene.removeObstacle(o.id); }, 50); }
-        else { this.pendingRemove = o.id; this.hud.toast(`Click again to clear this ${o.kind} for $${o.removeCost}`, 2500); }
+        if (pendingObstacle === o.id) { w.issue({ t: 'removeObstacle', obstacle: o.id }); setTimeout(() => { if (w.removedObstacles.has(o.id)) this.mapScene.removeObstacle(o.id); }, 50); }
+        else { this.pendingRemove = o.id; this.pendingRemoveAt = performance.now(); this.hud.toast(`Click again to clear this ${o.kind} for $${o.removeCost}`, 2500); }
         return;
       }
     }

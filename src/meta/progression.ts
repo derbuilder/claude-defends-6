@@ -191,10 +191,10 @@ export function continueCost(round: number, continuesUsed = 0): number {
 // ---------------------------------------------------------------------------
 export const POWER_PRICES: Record<PowerId, number> = { cashDrop: 40, rapidFire: 35, roadSpikes: 25, instantDefender: 60 };
 export const POWER_INFO: Record<PowerId, { name: string; desc: string; icon: string }> = {
-  cashDrop: { name: 'Cash Drop', desc: 'A crate of 1,000 cash parachutes onto the field.', icon: 'moneybag' },
+  cashDrop: { name: 'Cash Drop', desc: 'Instantly adds 1,000 cash.', icon: 'moneybag' },
   rapidFire: { name: 'Rapid Fire', desc: 'All defenders attack twice as fast for 15 seconds.', icon: 'clock' },
-  roadSpikes: { name: 'Road Spikes', desc: 'Drop a pile of 20 spikes anywhere on the track.', icon: 'spike' },
-  instantDefender: { name: 'Instant Defender', desc: 'Place a free tier 2-2 defender of your choice.', icon: 'star' },
+  roadSpikes: { name: 'Road Spikes', desc: 'Drops a big pile of spikes (40 pops) near the exit of every track.', icon: 'spike' },
+  instantDefender: { name: 'Instant Defender', desc: 'Drop a free Pin Flinger with upgrades 2-0-2 anywhere you could place one.', icon: 'star' },
 };
 
 export function buyPower(save: SaveData, id: PowerId): SaveData | null {

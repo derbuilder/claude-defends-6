@@ -250,9 +250,10 @@ export function writeSave(s: SaveData, storage: Storage | null = defaultStorage(
     storage.setItem(SAVE_TMP_KEY, text);
     storage.setItem(SAVE_KEY, text);
   } catch {
-    // If the temp write succeeded but the main write failed, the temp copy still holds the
-    // latest data and loadSave() only uses it when the main copy is unreadable.
-    return false;
+    // Quota: two copies of a large save do not fit. Free the temp slot and write the main key directly
+    // (non-atomic, but far better than silently keeping stale data).
+    try { storage.removeItem(SAVE_TMP_KEY); } catch { /* ignore */ }
+    try { storage.setItem(SAVE_KEY, text); return true; } catch { return false; }
   }
   try { storage.removeItem(SAVE_TMP_KEY); } catch { /* ignore */ }
   return true;

@@ -17,7 +17,7 @@ import { HEROES } from './data/heroes';
 import { MAPS } from './data/maps';
 import { World, type DataRegistry } from './sim/world';
 import type { GameConfig, InputLog, Difficulty, SubMode } from './sim/types';
-import { DIFFICULTIES } from './sim/economy';
+import { DIFFICULTIES, MODES as SIM_MODES } from './sim/economy';
 import credits from '../CREDITS.md?raw';
 
 const DATA: DataRegistry = { defenders: DEFENDER_MAP, heroes: Object.fromEntries(HEROES.map((h) => [h.id, h])), maps: Object.fromEntries(MAPS.map((m) => [m.id, m])) };
@@ -41,7 +41,7 @@ let backdrop: MapScene | null = null;
 let backdropMap = 0;
 let lastCfg: GameConfig | null = null;
 let playStart = 0;
-let continuesUsed = 0;
+
 
 function commit(s: SaveData) { save = s; writeSave(save); }
 
@@ -96,7 +96,34 @@ const menus = new Menus({
   onResume: () => { const mg = save.midGame; if (mg) startGame(mg.log.config.mapId, mg.log.config.difficulty, mg.log.config.mode, mg.log.config.heroId ?? null, mg.log); },
 });
 
+/** Is this (map, difficulty, mode, hero) something the current build can actually start? */
+function validGame(mapId: string, difficulty: string, mode: string, heroId: string | null | undefined): boolean {
+  return !!DATA.maps[mapId] && difficulty in DIFFICULTIES && mode in SIM_MODES && (!heroId || !!DATA.heroes[heroId]);
+}
+
+/** Games already settled (rewards granted) — a game is settled exactly once, even after freeplay. */
+const settledGames = new WeakMap<Game, ReturnType<typeof settleNow>>();
+
 function startGame(mapId: string, difficulty: Difficulty, mode: SubMode, heroId: string | null, resume: InputLog | null, cfgOverride?: GameConfig) {
+  const c0 = cfgOverride ?? resume?.config;
+  if (!validGame(c0?.mapId ?? mapId, c0?.difficulty ?? difficulty, c0?.mode ?? mode, c0 ? c0.heroId : heroId)) {
+    // unknown map/difficulty/mode (old or edited save, bad URL): never leave the player without UI
+    if (resume) commit({ ...save, midGame: null });
+    toMenu();
+    menus.toast(resume ? 'That saved game can no longer be resumed and was removed.' : 'That game could not be started.');
+    return;
+  }
+  try {
+    startGameUnchecked(mapId, difficulty, mode, heroId, resume, cfgOverride);
+  } catch (e) {
+    console.warn('[popfront] could not start game', e);
+    if (resume) commit({ ...save, midGame: null });
+    toMenu();
+    menus.toast(resume ? 'That saved game could not be resumed and was removed.' : 'That game could not be started.');
+  }
+}
+
+function startGameUnchecked(mapId: string, difficulty: Difficulty, mode: SubMode, heroId: string | null, resume: InputLog | null, cfgOverride?: GameConfig) {
   stopGame();
   setBackdrop(false);
   document.body.classList.remove('menu-mode');
@@ -108,7 +135,7 @@ function startGame(mapId: string, difficulty: Difficulty, mode: SubMode, heroId:
     bonuses: bonusesFromSkills(save.skills),
     tierLocks: mode === 'sandbox' ? undefined : tierLocks(save, DEFENDERS),
   });
-  lastCfg = cfg; playStart = performance.now(); continuesUsed = 0;
+  lastCfg = cfg; playStart = performance.now();
   resize();
   const skin = cfg.heroId ? heroSkinIndex(cfg.heroId) : 0;
   const heroIcon = cfg.heroId && DATA.heroes[cfg.heroId] ? icons.hero(DATA.heroes[cfg.heroId], skin) : '';
@@ -130,9 +157,26 @@ function startGame(mapId: string, difficulty: Difficulty, mode: SubMode, heroId:
   resize();
 }
 
+/** Drop cursor commands that a later cursor command in the same tick overrides (identical replay, smaller save). */
+function compactLog(log: InputLog): InputLog {
+  const out: InputLog['commands'] = [];
+  for (const c of log.commands) {
+    const prev = out[out.length - 1];
+    if (prev && prev.tick === c.tick && prev.cmd.t === 'cursor' && c.cmd.t === 'cursor') out[out.length - 1] = c;
+    else out.push(c);
+  }
+  return { ...log, commands: out };
+}
+
+let autosaveWarned = false;
 function autosave(log: InputLog, round: number) {
   if (log.config.mode === 'sandbox') return;
-  commit({ ...save, midGame: { log, savedAt: Date.now(), mapId: log.config.mapId, round } });
+  const next = { ...save, midGame: { log: compactLog(log), savedAt: Date.now(), mapId: log.config.mapId, round } };
+  save = next;
+  if (writeSave(next)) return;
+  // storage full: keep the profile (Shells, XP, unlocks) safe and tell the player once
+  writeSave({ ...next, midGame: null });
+  if (!autosaveWarned) { autosaveWarned = true; game?.hud.toast('Autosave failed: browser storage is full. Your profile is safe, but this game cannot be resumed later.', 4500); }
 }
 
 function resultOf(g: Game, won: boolean): GameResult {
@@ -143,11 +187,19 @@ function resultOf(g: Game, won: boolean): GameResult {
     roundReached: w.round, totalRounds: DIFFICULTIES[w.config.difficulty].lastRound, popsByDefender: { ...w.stats.popsByDef },
     totalPops: w.stats.pops, cashEarned: w.stats.cashEarned, livesLost: w.stats.livesLost, blimpsPopped: w.stats.blimpsPopped,
     defendersPlaced: w.stats.defendersPlaced, upgradesBought: w.stats.upgradesBought, tier5Bought: w.stats.tier5Bought,
-    abilitiesUsed: w.stats.abilitiesUsed, bossesDefeated: w.stats.bossesDefeated, heroId: w.config.heroId ?? null, continuesUsed, playTimeSec: Math.round((performance.now() - playStart) / 1000),
+    abilitiesUsed: w.stats.abilitiesUsed, bossesDefeated: w.stats.bossesDefeated, heroId: w.config.heroId ?? null, continuesUsed: w.stats.continuesUsed, playTimeSec: Math.round((performance.now() - playStart) / 1000),
   };
 }
 
 function settle(g: Game, won: boolean) {
+  const done = settledGames.get(g);
+  if (done) { commit({ ...save, midGame: null }); return done; }
+  const r = settleNow(g, won);
+  settledGames.set(g, r);
+  return r;
+}
+
+function settleNow(g: Game, won: boolean) {
   const result = resultOf(g, won);
   const rewards = computeRewards(result, save);
   let s = applyRewards(save, result, rewards);
@@ -166,14 +218,13 @@ function finishGame(kind: 'victory' | 'defeat', g: Game) {
       onMenu: () => toMenu(),
     });
   } else {
-    const cost = continueCost(g.world.round, continuesUsed);
+    const cost = continueCost(g.world.round, g.world.stats.continuesUsed);
     const canContinue = g.world.config.mode !== 'purist';
     menus.showDefeat({ round: g.world.round, canContinue, continueCost: cost, shells: save.shells }, {
       onContinue: () => {
         if (save.shells < cost) return;
         commit({ ...save, shells: save.shells - cost });
-        continuesUsed++;
-        g.world.issue({ t: 'continue' });
+        g.world.issue({ t: 'continue' }); // counted in world.stats.continuesUsed (survives Save & Quit → Resume)
         g.ended = false; g.resume();
       },
       onRestart: () => { settle(g, false); if (lastCfg) startGame(lastCfg.mapId, lastCfg.difficulty, lastCfg.mode, lastCfg.heroId ?? null, null); },
