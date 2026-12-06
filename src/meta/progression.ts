@@ -8,7 +8,7 @@ import { cloneSave, type PowerId, type SaveData } from './save';
 // ---------------------------------------------------------------------------
 export const DIFFICULTIES: Difficulty[] = ['breeze', 'steady', 'brutal', 'nightmare'];
 export const MODES: SubMode[] = [
-  'standard', 'purist', 'reverse', 'primaryOnly', 'militaryOnly', 'magicOnly', 'doubleHealth', 'halfCash', 'endlessRush', 'sandbox',
+  'standard', 'bossEvent', 'purist', 'reverse', 'primaryOnly', 'militaryOnly', 'magicOnly', 'doubleHealth', 'halfCash', 'endlessRush', 'sandbox',
 ];
 
 export const DIFFICULTY_INFO: Record<Difficulty, { name: string; lives: number; priceMul: number; rounds: number; desc: string; color: string }> = {

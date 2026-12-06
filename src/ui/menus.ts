@@ -374,7 +374,7 @@ export class Menus {
       const key = medalKey(difficulty, mode);
       const earned = (s.medals[map.id] ?? []).includes(key);
       const best = s.bestRound[map.id]?.[key] ?? 0;
-      const card = h('div', `pf-card pf-mode-card${mode === 'standard' ? ' is-feature' : ''}`,
+      const card = h('div', `pf-card pf-mode-card${mode === 'standard' ? ' is-feature' : mode === 'bossEvent' ? ' is-feature is-boss' : ''}`,
         h('div', 'pf-mode-head',
           mode === 'sandbox' ? h('div', 'pf-mode-ico', icon(info.icon)) : this.medalBadge(difficulty, mode, earned),
           h('div', { cls: 'pf-mode-name', text: info.name }),
