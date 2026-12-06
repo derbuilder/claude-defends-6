@@ -414,7 +414,7 @@ export type SimEvent =
   | { e: 'blimpHit'; x: number; y: number; type: BalloonType }
   | { e: 'blimpPop'; x: number; y: number; type: BalloonType }
   | { e: 'leak'; type: BalloonType; lives: number }
-  | { e: 'fire'; defender: number; attack: string; visual: string; x: number; y: number; angle: number }
+  | { e: 'fire'; defender: number; attack: string; visual: string; x: number; y: number; angle: number; /** aura attacks: pulse radius */ r?: number }
   | { e: 'explode'; x: number; y: number; radius: number; dmgType: DamageType }
   | { e: 'place'; defender: number; def: string }
   | { e: 'upgrade'; defender: number; path: number; tier: number }

@@ -68,7 +68,12 @@ export class Effects {
             if (dx * dx + dz * dz > 25) this.tracer(from.x, from.h, from.y, ev.x, 16, ev.y, ev.visual === 'laser' ? 0xff4fd8 : ev.visual === 'beam' ? 0x9ff0ff : 0xfff2a0);
           }
         }
-        if (ev.visual === 'ice') this.ring(ev.x, ev.y, 110, 0xbfeaff);
+        if (ev.r !== undefined) {
+          // aura pulse at the attack's real radius, tinted by its visual
+          const v = ev.visual;
+          const col = v === 'ice' ? 0xbfeaff : v === 'fireball' || v === 'flame' ? 0xffa04a : v === 'bolt' || v === 'beam' ? 0x9ff0ff : v === 'orb' || v === 'arcane' ? 0xd8a6ff : v === 'leaf' || v === 'thorn' ? 0x9ff3a0 : 0xfff0c8;
+          this.ring(ev.x, ev.y, Math.min(ev.r, 400), col);
+        } else if (ev.visual === 'ice') this.ring(ev.x, ev.y, 110, 0xbfeaff);
         break;
       }
       case 'ability': { const from = defenderPos(ev.defender); if (from) { this.ring(from.x, from.y, 160, 0xfff4a0); this.flash(from.x, 20, from.y, 40, 0xfff4a0); } break; }

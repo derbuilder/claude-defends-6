@@ -327,6 +327,7 @@ export class World {
     this.defenders.push(d);
     this.heroPlaced = true;
     this.refreshAllStats();
+    this.computeTrackPoints(d); // hero spike attacks need their track points too
     if (this.emitEvents) { this.events.push({ e: 'place', defender: d.id, def: hero.id }); this.bark(hero.barks.place); }
   }
 
@@ -817,6 +818,7 @@ export class World {
     if (lv > d.level) {
       d.level = lv;
       this.refreshAllStats();
+      this.computeTrackPoints(d); // levels can add or extend a hero spike attack
       if (this.emitEvents) { this.events.push({ e: 'heroLevel', level: lv }); this.bark(d.hero.barks.levelUp); }
     }
   }
@@ -958,7 +960,7 @@ export class World {
         if (!n) return false;
         for (let i = 0; i < n; i++) { if (hits >= a.pierce) break; this.hitBalloon(list[i], a, d, -1, camo); hits++; }
         list.length = 0;
-        if (this.emitEvents) this.events.push({ e: 'fire', defender: d.id, attack: a.id, visual: a.visual, x: ox, y: oy, angle: 0 });
+        if (this.emitEvents) this.events.push({ e: 'fire', defender: d.id, attack: a.id, visual: a.visual, x: ox, y: oy, angle: 0, r: a.range });
         return true;
       }
       case 'trackSpike': {
