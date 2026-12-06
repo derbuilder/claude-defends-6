@@ -56,9 +56,9 @@ function losBlocked(los: MapGeo['los'], x0: number, y0: number, x1: number, y1: 
 }
 
 /** Candidates sorted by track coverage (number of in-map track samples within range, LOS-aware). */
-export function coverageCandidates(world: World, fp: Footprint, radius: number, range: number, needsLOS: boolean): Cand[] {
+export function coverageCandidates(world: World, fp: Footprint, radius: number, range: number, needsLOS: boolean, track = -1): Cand[] {
   const r = range >= 9000 ? INF_COVER_RANGE : Math.round(range / 5) * 5;
-  const key = `${world.map.id}|${world.config.mode === 'reverse' ? 'r' : 'f'}|${fp}|${radius}|${r}|${needsLOS ? 1 : 0}`;
+  const key = `${world.map.id}|${world.config.mode === 'reverse' ? 'r' : 'f'}|${fp}|${radius}|${r}|${needsLOS ? 1 : 0}|${track}`;
   let c = candCache.get(key);
   if (c) return c;
   const g = geo(world);
@@ -67,6 +67,7 @@ export function coverageCandidates(world: World, fp: Footprint, radius: number, 
   for (const p of staticValid(world, fp, radius)) {
     let s = 0;
     for (const q of g.samples) {
+      if (track >= 0 && q.track !== track) continue;
       const dx = q.x - p.x, dy = q.y - p.y;
       if (dx * dx + dy * dy > r2) continue;
       if (needsLOS && g.los.length && losBlocked(g.los, p.x, p.y, q.x, q.y)) continue;
@@ -122,7 +123,21 @@ export function findSpot(world: World, spec: PlaceSpec, mode: SpotMode): { x: nu
     }
     return best;
   }
-  const list = coverageCandidates(world, spec.fp, spec.radius, spec.range, spec.needsLOS);
+  let track = -1;
+  if (mode === 'cover' && world.tracks.length > 1) {
+    // multi-track maps: cover the track that currently has the least defence
+    const g = geo(world);
+    const cov = world.tracks.map(() => 0);
+    for (const d of world.defenders) {
+      if (d.def && d.def.category === 'support') continue;
+      let r = 0; for (const a of d.stats.attacks) if (a.kind !== 'income' && a.kind !== 'buff') r = Math.max(r, a.range);
+      r = Math.min(r, INF_COVER_RANGE);
+      if (r >= INF_COVER_RANGE) { for (let i = 0; i < cov.length; i++) cov[i] += 20; continue; }
+      for (const q of g.samples) { const dx = q.x - d.x, dy = q.y - d.y; if (dx * dx + dy * dy <= r * r) cov[q.track]++; }
+    }
+    track = 0; for (let i = 1; i < cov.length; i++) if (cov[i] < cov[track]) track = i;
+  }
+  const list = coverageCandidates(world, spec.fp, spec.radius, spec.range, spec.needsLOS, track);
   if (mode === 'low') {
     for (let i = list.length - 1; i >= 0; i--) { const p = list[i]; if (world.placementError(spec.fp, spec.radius, p.x, p.y) === null) return p; }
     return null;
@@ -159,116 +174,121 @@ const U = (tag: string, path: 0 | 1 | 2, to: number): Step => ({ k: 'up', tag, p
 const H = (spot: SpotMode = 'cover'): Step => ({ k: 'hero', spot });
 const W = (round: number): Step => ({ k: 'wait', round });
 
-export interface PlanDef { name: string; heroId: string | null; plan: Step[]; loop: Step[]; desc: string }
+export interface PlanDef {
+  name: string; heroId: string | null; plan: Step[]; loop: Step[]; desc: string;
+  /** Emergency block inserted (at most once per round, up to maxFillers) after a round in which lives were lost. Tags get a unique suffix. */
+  filler?: (round: number, n: number) => Step[];
+  maxFillers?: number;
+}
 
 const PLANS: Record<string, PlanDef> = {
-  primaryRush: {
-    name: 'primaryRush', heroId: 'tamsin',
-    desc: 'Pin Flinger / Spike Wheel / Powder Keg / Frost Totem heavy; camo via Hawkeye Goggles + Outpost; lead via Powder Keg & Boulder Heave; blimps via Skysunder keg & Avalanche Arm.',
+  balanced: {
+    name: 'balanced', heroId: 'tamsin',
+    desc: 'Glaive Rangers + Pin Flinger early, Spike Wheel, Powder Keg (lead), Caltrop Forge, Sharpshooter (camo/lead), Outpost once defence is up; blimps via Blimp Breaker / Hull Breaker / Seal Master / Thunderclap.',
     plan: [
-      P('pinFlinger', 'a'), U('a', 2, 1), H(), U('a', 0, 2), U('a', 2, 2),
-      P('spikeWheel', 'w'), U('w', 0, 2),
-      P('pinFlinger', 'b'), U('b', 2, 2), U('b', 0, 2),
-      P('powderKeg', 'k'), U('k', 0, 2), U('k', 1, 1),
-      U('a', 0, 3), U('w', 2, 2), U('b', 0, 3),
-      P('frostTotem', 'f'), U('f', 0, 2), U('f', 2, 3),
-      U('k', 0, 3), U('w', 0, 3),
+      P('glaiveRanger', 'g1'), P('pinFlinger', 'p1'), U('g1', 1, 1), U('g1', 1, 2), U('g1', 0, 1), U('g1', 0, 2),
+      P('glaiveRanger', 'g2'), U('g2', 1, 2), U('g2', 0, 2), H(),
+      P('spikeWheel', 'w1'), U('w1', 0, 2), U('p1', 2, 2),
+      P('powderKeg', 'k1'), U('k1', 0, 2),
+      P('caltropForge', 'cf'), U('cf', 1, 2), U('cf', 0, 2),
+      U('g1', 0, 3), U('g2', 0, 3),
+      P('sharpshooter', 's1'), U('s1', 0, 2), U('s1', 1, 2),
       P('outpost', 'op', { spot: 'buff' }), U('op', 0, 2),
-      U('a', 0, 4),
-      P('powderKeg', 'k2'), U('k2', 1, 2), U('k2', 2, 3),
-      U('k', 0, 4), U('w', 0, 4), U('b', 0, 4),
-      P('pinFlinger', 'c'), U('c', 2, 2), U('c', 1, 4),
-      U('k2', 2, 4), U('f', 2, 4),
-      U('a', 0, 5), U('k2', 2, 5),
-      P('spikeWheel', 'w2'), U('w2', 0, 2), U('w2', 2, 4),
-      U('f', 2, 5), U('c', 1, 5), U('w', 0, 5), U('k', 0, 5),
+      U('k1', 2, 3), U('cf', 0, 3), U('g1', 0, 4), U('s1', 0, 3),
+      P('ronin', 'r1'), U('r1', 2, 2), U('r1', 1, 4),
+      U('s1', 0, 4), U('k1', 2, 4), U('cf', 0, 4), U('g2', 0, 4),
+      U('r1', 1, 5), U('s1', 0, 5), U('g1', 0, 5), U('k1', 2, 5),
     ],
-    loop: [P('powderKeg', 'kx'), U('kx', 1, 2), U('kx', 2, 4), P('pinFlinger', 'px'), U('px', 2, 2), U('px', 0, 4)],
+    loop: [P('sharpshooter', 'sx'), U('sx', 1, 2), U('sx', 0, 4), P('ronin', 'rx'), U('rx', 2, 2), U('rx', 1, 4)],
   },
   militaryLine: {
     name: 'militaryLine', heroId: 'hollis',
-    desc: 'Sharpshooters, Corsair/Deep Diver on water, Siege Mortar, Rotary Gunner (target first), Skyhawk; camo via Night Lenses / Spyglass / Flare Shells / Spotter Radar.',
+    desc: 'Sharpshooters, two Rotary Gunners (target first; Armor-Piercing for lead, Tracer Sight for camo), Corsair/Deep Diver on water, Siege Mortar, Skyhawk (Spotter Radar camo); blimps via Blimp Breaker, Harpoon, Strike Interceptor, Ironstorm.',
     plan: [
-      P('sharpshooter', 's1'), U('s1', 1, 1), U('s1', 0, 1),
-      P('sharpshooter', 's0'), U('s0', 0, 1),
-      P('rotaryGunner', 'rg', { target: 'first' }), U('rg', 0, 1), U('rg', 0, 2),
-      H(),
-      P('corsair', 'c1', { alt: 'deepDiver' }), U('c1', 0, 2), U('s1', 1, 2),
-      U('s1', 0, 2), U('rg', 2, 2),
+      P('sharpshooter', 's1'), U('s1', 1, 1),
+      P('rotaryGunner', 'rg', { target: 'first' }), U('rg', 0, 1), U('rg', 1, 1), U('rg', 0, 2), U('rg', 1, 2), U('s1', 0, 1), H(),
+      P('rotaryGunner', 'rg2', { target: 'first' }), U('rg2', 0, 1), U('rg2', 0, 2), U('rg2', 2, 2),
+      U('s1', 1, 2), U('s1', 0, 1), U('rg2', 2, 3), U('rg', 1, 3),
+      P('corsair', 'c1', { alt: 'deepDiver' }), U('c1', 0, 2), U('c1', 2, 2),
+      U('s1', 0, 2),
       P('siegeMortar', 'm1', { spot: 'low' }), U('m1', 0, 2), U('m1', 2, 1),
-      U('c1', 2, 2), U('rg', 2, 3),
-      U('s1', 0, 3), U('s0', 0, 2), U('s0', 1, 2),
+      U('s1', 0, 3), U('rg', 1, 4),
       P('skyhawk', 'h1', { spot: 'low' }), U('h1', 0, 2), U('h1', 2, 3),
-      U('rg', 2, 4), U('m1', 0, 4), U('s1', 0, 4),
+      U('rg2', 2, 4), U('m1', 0, 4), U('s1', 0, 4),
       P('sharpshooter', 's2'), U('s2', 1, 2), U('s2', 0, 2), U('s2', 1, 4),
       U('c1', 0, 4), U('h1', 2, 4),
-      U('s2', 1, 5), U('s1', 0, 5), U('rg', 2, 5), U('h1', 2, 5), U('m1', 0, 5), U('c1', 0, 5),
+      U('s2', 1, 5), U('s1', 0, 5), U('rg2', 2, 5), U('rg', 1, 5), U('m1', 0, 5), U('h1', 2, 5), U('c1', 0, 5),
     ],
     loop: [P('sharpshooter', 'sx'), U('sx', 0, 2), U('sx', 1, 4), P('rotaryGunner', 'rx', { target: 'first' }), U('rx', 0, 2), U('rx', 2, 4)],
   },
   magicCore: {
     name: 'magicCore', heroId: 'seraphine',
-    desc: 'Arcanists, Ronin (innate camo), Prism Titan (magic via Chromatic Tuning), Alchemist buffing; blimps via Seal Master / Arc Conduit.',
+    desc: 'Ronin (innate camo, Thunder Pellets for lead), Arcanist (Third Eye camo), Prism Titan, Alchemist buffing; blimps via Seal Master / Grand Unsealing, Arc Conduit, Sunforge Ray.',
     plan: [
-      P('arcanist', 'a1'), U('a1', 0, 1), P('ronin', 'r1'), H(), U('r1', 0, 2), U('a1', 0, 2), U('a1', 2, 2),
-      U('r1', 2, 2),
-      P('alchemist', 'al', { spot: 'buff' }), U('al', 0, 2),
-      P('arcanist', 'a2'), U('a2', 0, 2), U('a2', 2, 2),
-      U('r1', 0, 3), U('a1', 0, 3), U('al', 1, 2),
-      P('ronin', 'r2'), U('r2', 2, 2), U('r2', 1, 3),
-      U('a2', 0, 3), U('al', 0, 3),
-      P('prismTitan', 'pt'), U('pt', 0, 2), U('pt', 0, 3), U('pt', 1, 2),
-      U('r2', 1, 4), U('r1', 0, 4), U('a1', 0, 4),
-      P('ronin', 'r3'), U('r3', 2, 2), U('r3', 0, 4),
-      U('pt', 0, 4), U('r2', 1, 5), U('a1', 0, 5), U('r1', 0, 5),
+      P('ronin', 'r1'), U('r1', 0, 1), U('r1', 1, 1), U('r1', 0, 2),
+      P('ronin', 'r2'), U('r2', 0, 2), U('r1', 1, 2), H(), U('r2', 2, 2),
+      P('arcanist', 'a1'), U('a1', 0, 2), U('a1', 2, 2),
+      P('prismTitan', 'pt'), U('pt', 0, 2), U('pt', 2, 2),
+      U('r1', 0, 3), U('r2', 0, 3),
+      P('alchemist', 'al', { spot: 'buff' }), U('al', 0, 2), U('al', 1, 2),
+      U('pt', 0, 3), U('a1', 0, 3),
+      P('ronin', 'r3'), U('r3', 2, 2), U('r3', 1, 3),
+      U('al', 0, 3), U('r1', 0, 4), U('r3', 1, 4), U('pt', 0, 4), U('a1', 0, 4), U('r2', 0, 4),
+      U('r3', 1, 5), U('a1', 0, 5), U('r1', 0, 5),
       P('alchemist', 'al2', { spot: 'buff' }), U('al2', 1, 2), U('al2', 0, 4),
       U('pt', 0, 5),
     ],
     loop: [P('ronin', 'rx'), U('rx', 2, 2), U('rx', 1, 4), P('arcanist', 'ax'), U('ax', 2, 2), U('ax', 0, 4)],
   },
+  primaryRush: {
+    name: 'primaryRush', heroId: 'tamsin',
+    desc: 'Pin Flinger / Spike Wheel / Powder Keg / Frost Totem heavy (+ one Glaive Ranger backbone); camo via Hawkeye Goggles + Outpost; lead via Powder Keg, Crystal Shatter & Boulder Heave; blimps via Skysunder keg, Avalanche Arm, Frostheart Titan.',
+    plan: [
+      P('glaiveRanger', 'g1'), P('pinFlinger', 'a'), U('g1', 1, 2), U('g1', 0, 2),
+      P('spikeWheel', 'w'), U('w', 0, 2), H(),
+      P('pinFlinger', 'b'), U('b', 0, 2), U('a', 0, 2),
+      P('spikeWheel', 'w2'), U('w2', 0, 2), U('a', 2, 2), U('b', 2, 2),
+      P('powderKeg', 'k'), U('k', 0, 2), U('k', 1, 1),
+      U('g1', 0, 3), U('a', 0, 3), U('w', 0, 3),
+      P('frostTotem', 'f'), U('f', 0, 2), U('f', 2, 2),
+      U('k', 0, 3), U('b', 0, 3), U('w2', 2, 2), U('w2', 0, 3),
+      P('outpost', 'op', { spot: 'buff' }), U('op', 0, 2),
+      U('a', 0, 4), U('f', 2, 3),
+      P('powderKeg', 'k2'), U('k2', 1, 2), U('k2', 2, 3),
+      U('k', 0, 4), U('w', 0, 4), U('g1', 0, 4), U('b', 0, 4),
+      U('k2', 2, 4), U('f', 2, 4),
+      P('pinFlinger', 'c'), U('c', 2, 2), U('c', 1, 4),
+      U('a', 0, 5), U('k2', 2, 5), U('g1', 0, 5),
+      U('f', 2, 5), U('c', 1, 5), U('w', 0, 5), U('k', 0, 5),
+    ],
+    loop: [P('powderKeg', 'kx'), U('kx', 1, 2), U('kx', 2, 4), P('glaiveRanger', 'gx'), U('gx', 1, 2), U('gx', 0, 4)],
+  },
   economy: {
     name: 'economy', heroId: 'barnaby',
-    desc: 'Minimal early defence, early Fruit Orchards (to 3-0-2 / 4-0-2), then strong tier-5s (Thunderclap Rifle, Grand Unsealing, Cataclysm Keg).',
+    desc: 'Cheap defence (Glaive, Rotary Gunner), three early Fruit Orchards (to 3-0-2 / 4-0-2), Powder Keg for lead, then strong tier-5s (Thunderclap Rifle, Grand Unsealing, Cataclysm Keg, Skyrender).',
     plan: [
-      P('pinFlinger', 'd1'), U('d1', 2, 2), H(),
-      P('fruitOrchard', 'o1', { spot: 'low' }), U('d1', 0, 2),
-      P('fruitOrchard', 'o2', { spot: 'low' }),
-      P('ronin', 'r1'), U('r1', 0, 2), U('o1', 0, 2), U('o2', 0, 2),
-      P('powderKeg', 'k1'), U('k1', 0, 2), U('r1', 2, 2),
+      P('glaiveRanger', 'g1'), P('pinFlinger', 'p1'), U('g1', 1, 2), U('g1', 0, 2),
+      P('rotaryGunner', 'rg', { target: 'first' }), U('rg', 0, 1), U('rg', 1, 1),
+      H(), P('fruitOrchard', 'o1', { spot: 'low' }), U('rg', 0, 2), U('rg', 1, 2),
+      P('fruitOrchard', 'o2', { spot: 'low' }), U('o1', 0, 2), U('o2', 0, 2),
+      U('p1', 2, 2), P('powderKeg', 'k1'), U('k1', 0, 2), U('k1', 2, 2), U('rg', 1, 3),
       P('fruitOrchard', 'o3', { spot: 'low' }), U('o3', 0, 2), U('o1', 2, 2), U('o2', 2, 2), U('o3', 2, 2),
-      U('k1', 2, 2), U('r1', 0, 3),
       U('o1', 0, 3), U('o2', 0, 3), U('o3', 0, 3),
+      U('g1', 0, 3),
       P('sharpshooter', 's1'), U('s1', 0, 2), U('s1', 1, 2), U('s1', 0, 3),
       P('ronin', 'r2'), U('r2', 2, 2), U('r2', 1, 4),
-      U('k1', 0, 4), U('r1', 0, 4), U('s1', 0, 4),
-      U('o1', 0, 4),
-      U('s1', 0, 5), U('r2', 1, 5), U('k1', 0, 5), U('r1', 0, 5),
+      U('o1', 0, 4), U('k1', 0, 4), U('rg', 1, 4), U('s1', 0, 4), U('g1', 0, 4),
+      U('s1', 0, 5), U('r2', 1, 5), U('k1', 0, 5), U('rg', 1, 5),
       P('caltropForge', 'cf'), U('cf', 1, 2), U('cf', 0, 4),
     ],
     loop: [P('sharpshooter', 'sx'), U('sx', 1, 2), U('sx', 0, 4), P('ronin', 'rx'), U('rx', 2, 2), U('rx', 1, 4)],
   },
-  balanced: {
-    name: 'balanced', heroId: 'tamsin',
-    desc: 'Mix of primary/military/magic, Outpost for camo + range, Caltrop Forge late; blimps via Blimp Breaker / Hull Breaker / Seal Master.',
-    plan: [
-      H(), P('pinFlinger', 'p1'), U('p1', 2, 2), U('p1', 0, 2),
-      P('glaiveRanger', 'g1'), U('g1', 1, 2),
-      P('powderKeg', 'k1'), U('k1', 0, 2),
-      P('outpost', 'op', { spot: 'buff' }), U('op', 0, 2),
-      U('g1', 2, 3), P('sharpshooter', 's1'), U('s1', 0, 2), U('s1', 1, 2),
-      U('k1', 2, 2), U('p1', 0, 3),
-      P('ronin', 'r1'), U('r1', 2, 2), U('r1', 1, 3),
-      U('g1', 1, 4), U('s1', 0, 3), U('k1', 2, 3), U('p1', 0, 4),
-      U('r1', 1, 4), U('s1', 0, 4), U('k1', 2, 4),
-      P('caltropForge', 'cf'), U('cf', 1, 2), U('cf', 0, 3),
-      U('op', 0, 3), U('cf', 0, 4),
-      U('g1', 1, 5), U('s1', 0, 5), U('r1', 1, 5), U('k1', 2, 5), U('p1', 0, 5),
-    ],
-    loop: [P('sharpshooter', 'sx'), U('sx', 1, 2), U('sx', 0, 4), P('powderKeg', 'kx'), U('kx', 0, 2), U('kx', 2, 4)],
-  },
 };
 
 export const STRATEGY_NAMES = Object.keys(PLANS);
+/** Register / override a plan at runtime (experiments, tuning tools). */
+export function registerPlan(pd: PlanDef) { PLANS[pd.name] = pd; }
+export const DSL = { P, U, H, W };
 export function planDef(name: string): PlanDef | undefined { return PLANS[name]; }
 
 // ---------------------------------------------------------------------------
@@ -322,6 +342,9 @@ class PlanRunner implements Strategy {
   private steps: Step[];
   private idx = 0;
   private loopN = 0;
+  private fillN = 0;
+  private livesMark = -1;
+  private roundSeen = -1;
   private tags = new Map<string, number>();     // tag -> defender id
   /** tags that could not be placed (kept for debugging) */
   readonly missing = new Set<string>();
@@ -379,7 +402,18 @@ class PlanRunner implements Strategy {
     } else if (idle) {
       for (const d of world.defenders) for (const ab of d.stats.abilities) if (ab.kind === 'cashDrop' && (d.abilityCd[ab.id] ?? 0) <= 0) issue({ t: 'ability', id: d.id, ability: ab.id });
     }
-    // 4. build order
+    // 4. adaptive emergency defence: lives were lost last round -> insert a cheap DPS block now
+    if (idle && world.round !== this.roundSeen) {
+      const lost = this.livesMark >= 0 ? this.livesMark - world.lives : 0;
+      const leaked = lost > 0 && (lost >= 5 || world.lives <= 5 || lost >= this.livesMark * 0.04);
+      this.livesMark = world.lives; this.roundSeen = world.round;
+      if (leaked && this.pd.filler && this.fillN < (this.pd.maxFillers ?? 3) && !this.steps.slice(this.idx).some((st) => 'tag' in st && st.tag.includes('!'))) {
+        const n = ++this.fillN;
+        const block = this.pd.filler(world.round, n).map((st) => ('tag' in st ? { ...st, tag: st.tag + '!' + n } as Step : st));
+        this.steps.splice(this.idx, 0, ...block);
+      }
+    }
+    // 5. build order
     const sandbox = world.config.mode === 'sandbox';
     let cash = world.cash;
     const localTiers = new Map<number, Tiers>();

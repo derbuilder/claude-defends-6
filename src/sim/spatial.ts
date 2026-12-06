@@ -5,9 +5,12 @@ const GH = Math.ceil(1120 / CELL) + 2; // covers -200..920
 const OX = 200, OY = 200;
 
 export class Grid<T extends { x: number; y: number }> {
-  private heads = new Int32Array(GW * GH).fill(-1);
-  private next: Int32Array = new Int32Array(4096);
-  private items: T[] = [];
+  /** Raw linked-list storage — read-only for hot loops (see bounds()). */
+  heads = new Int32Array(GW * GH).fill(-1);
+  next: Int32Array = new Int32Array(4096);
+  items: T[] = [];
+  bx0 = 0; bx1 = 0; by0 = 0; by1 = 0;
+  static readonly W = GW;
   private count = 0;
 
   clear() { this.heads.fill(-1); this.count = 0; }
@@ -30,6 +33,14 @@ export class Grid<T extends { x: number; y: number }> {
     else { this.next[this.tails[c]] = i; this.tails[c] = i; }
   }
   private tails = new Int32Array(GW * GH);
+
+  /** Compute the clamped cell range overlapping the circle bbox into bx0..by1 (for closure-free inline iteration). */
+  bounds(x: number, y: number, r: number): void {
+    let x0 = Math.floor((x - r + OX) / CELL), x1 = Math.floor((x + r + OX) / CELL);
+    let y0 = Math.floor((y - r + OY) / CELL), y1 = Math.floor((y + r + OY) / CELL);
+    if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 >= GW) x1 = GW - 1; if (y1 >= GH) y1 = GH - 1;
+    this.bx0 = x0; this.bx1 = x1; this.by0 = y0; this.by1 = y1;
+  }
 
   /** Push every item in cells overlapping the circle bbox into out (no closures). */
   collect(x: number, y: number, r: number, out: T[]): void {

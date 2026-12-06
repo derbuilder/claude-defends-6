@@ -8,3 +8,5 @@ dist-frozen/
 coverage/
 .claude/settings.local.json
 reports/tmp/
+dist-playtest/
+reports/playtest/*.png

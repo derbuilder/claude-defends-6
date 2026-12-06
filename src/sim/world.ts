@@ -55,7 +55,7 @@ export class Defender {
 export interface Crate { id: number; x: number; y: number; value: number; ttl: number; owner: number }
 
 export interface WorldStats {
-  pops: number; cashEarned: number; livesLost: number; leaks: number; blimpsPopped: number; defendersPlaced: number;
+  pops: number; cashEarned: number; livesLost: number; rbeLeaked: number; leaks: number; blimpsPopped: number; defendersPlaced: number;
   upgradesBought: number; tier5Bought: number; abilitiesUsed: number; continuesUsed: number; popsByDef: Record<string, number>;
   incomePerRound: number[];
 }
@@ -87,7 +87,7 @@ export class World {
   emitEvents = true;
   cursorX = MAP_W / 2; cursorY = MAP_H / 2;
   removedObstacles = new Set<string>();
-  stats: WorldStats = { pops: 0, cashEarned: 0, livesLost: 0, leaks: 0, blimpsPopped: 0, defendersPlaced: 0, upgradesBought: 0, tier5Bought: 0, abilitiesUsed: 0, continuesUsed: 0, popsByDef: {}, incomePerRound: [] };
+  stats: WorldStats = { pops: 0, cashEarned: 0, livesLost: 0, rbeLeaked: 0, leaks: 0, blimpsPopped: 0, defendersPlaced: 0, upgradesBought: 0, tier5Bought: 0, abilitiesUsed: 0, continuesUsed: 0, popsByDef: {}, incomePerRound: [] };
   log: LoggedCommand[] = [];
   heroPlaced = false;
   globalSlowTicks = 0; globalRapidTicks = 0;
@@ -495,8 +495,7 @@ export class World {
     b.regrowTimer = REGROW_TICKS; b.slowFactor = 1; b.slowTicks = 0; b.freezeTicks = 0; b.stunTicks = 0; b.dots = null;
     b.alive = true; b.spawnProj = projId; b.radius = def.radius; b.isBlimp = def.isBlimp; b.rank = BALLOON_RANK[type];
     const t = this.tracks[b.track];
-    b.dist = Math.max(0, distOffset);
-    if (distOffset < 0) b.dist = 0;
+    b.dist = distOffset; // may be negative for same-tick spawns: queued just behind the entry (Track clamps positions)
     b.x = t.x(b.dist); b.y = t.y(b.dist); b.prevX = b.x; b.prevY = b.y; b.progress = b.dist / t.length;
     this.balloons.push(b);
     return b;
@@ -562,7 +561,7 @@ export class World {
   private leak(b: Balloon) {
     const lost = leakLives(b.type, b.fortified, b.hp);
     b.alive = false;
-    this.stats.leaks++;
+    this.stats.leaks++; this.stats.rbeLeaked += lost;
     if (this.config.mode === 'sandbox') { if (this.emitEvents) this.events.push({ e: 'leak', type: b.type, lives: 0 }); return; }
     this.lives -= lost; this.stats.livesLost += lost;
     if (this.emitEvents) {
@@ -876,15 +875,20 @@ export class World {
       case 'aura': {
         let hits = 0;
         const r = a.range;
-        const list: Balloon[] = [];
-        this.grid.query(ox, oy, r + 60, (b) => {
-          if (!b.alive || (b.camo && !camo)) return;
+        const list = this.auraBuf; list.length = 0;
+        this.grid.collect(ox, oy, r + 60, list);
+        let n = 0;
+        for (let i = 0; i < list.length; i++) {
+          const b = list[i];
+          if (!b.alive || (b.camo && !camo)) continue;
           const dx = b.x - ox, dy = b.y - oy;
-          if (dx * dx + dy * dy > (r + b.radius) * (r + b.radius)) return;
-          list.push(b);
-        });
-        if (!list.length) return false;
-        for (const b of list) { if (hits >= a.pierce) break; this.hitBalloon(b, a, d, -1, camo); hits++; }
+          if (dx * dx + dy * dy > (r + b.radius) * (r + b.radius)) continue;
+          list[n++] = b;
+        }
+        list.length = n;
+        if (!n) return false;
+        for (let i = 0; i < n; i++) { if (hits >= a.pierce) break; this.hitBalloon(list[i], a, d, -1, camo); hits++; }
+        list.length = 0;
         if (this.emitEvents) this.events.push({ e: 'fire', defender: d.id, attack: a.id, visual: a.visual, x: ox, y: oy, angle: 0 });
         return true;
       }
@@ -900,6 +904,10 @@ export class World {
   }
 
   private anyInRange(x: number, y: number, r: number, camo: boolean): boolean {
+    if (r >= 9000) {
+      for (const b of this.balloons) if (b.alive && !(b.camo && !camo) && b.x >= -10 && b.y >= -10 && b.x <= MAP_W + 10 && b.y <= MAP_H + 10) return true;
+      return false;
+    }
     let found = false;
     this.grid.query(x, y, r + 60, (b) => {
       if (!b.alive || (b.camo && !camo)) return;
@@ -912,18 +920,40 @@ export class World {
   findTarget(x: number, y: number, range: number, camo: boolean, mode: TargetMode, needsLOS: boolean): Balloon | null {
     let best: Balloon | null = null; let bestScore = -Infinity;
     const scorer = TARGET_SCORERS[mode];
-    const visit = (b: Balloon) => {
-      if (!b.alive || (b.camo && !camo)) return;
-      const dx = b.x - x, dy = b.y - y; const d2 = dx * dx + dy * dy;
-      if (range < 9000 && d2 > (range + b.radius) * (range + b.radius)) return;
-      if (b.x < -10 || b.y < -10 || b.x > MAP_W + 10 || b.y > MAP_H + 10) return; // offscreen balloons can't be targeted
-      const s = scorer(b, d2);
-      if (s <= bestScore) return;
-      if (needsLOS && this.losBlocked(x, y, b.x, b.y)) return;
-      best = b; bestScore = s;
-    };
-    if (range >= 9000) { for (const b of this.balloons) visit(b); }
-    else this.grid.query(x, y, range + 60, visit);
+    const noLos = !needsLOS || this.losObstacles.length === 0;
+    if (range >= 9000) {
+      const list = this.balloons;
+      for (let i = 0, n = list.length; i < n; i++) {
+        const b = list[i];
+        if (!b.alive || (b.camo && !camo)) continue;
+        if (b.x < -10 || b.y < -10 || b.x > MAP_W + 10 || b.y > MAP_H + 10) continue; // offscreen balloons can't be targeted
+        const dx = b.x - x, dy = b.y - y;
+        const s = scorer(b, dx * dx + dy * dy);
+        if (s <= bestScore) continue;
+        if (!noLos && this.losBlocked(x, y, b.x, b.y)) continue;
+        best = b; bestScore = s;
+      }
+      return best;
+    }
+    // inline grid walk (same cell/insertion order as Grid.query → deterministic)
+    const g = this.grid; g.bounds(x, y, range + 60);
+    const heads = g.heads, next = g.next, items = g.items, W = Grid.W;
+    for (let cy = g.by0; cy <= g.by1; cy++) {
+      for (let cx = g.bx0; cx <= g.bx1; cx++) {
+        for (let i = heads[cy * W + cx]; i !== -1; i = next[i]) {
+          const b = items[i];
+          if (!b.alive || (b.camo && !camo)) continue;
+          const dx = b.x - x, dy = b.y - y; const d2 = dx * dx + dy * dy;
+          const rr = range + b.radius;
+          if (d2 > rr * rr) continue;
+          if (b.x < -10 || b.y < -10 || b.x > MAP_W + 10 || b.y > MAP_H + 10) continue;
+          const s = scorer(b, d2);
+          if (s <= bestScore) continue;
+          if (!noLos && this.losBlocked(x, y, b.x, b.y)) continue;
+          best = b; bestScore = s;
+        }
+      }
+    }
     return best;
   }
 
@@ -960,7 +990,7 @@ export class World {
     if (!immune && !def.immuneStatus) {
       const blimpOk = !b.isBlimp || a.affectsBlimps;
       if (a.freeze && blimpOk && !isImmune(b.type, 'cold')) b.freezeTicks = Math.max(b.freezeTicks, a.freeze);
-      if (a.stun && (!b.isBlimp || a.affectsBlimps || a.stun > 0)) b.stunTicks = Math.max(b.stunTicks, b.isBlimp ? Math.round(a.stun * 0.5) : a.stun);
+      if (a.stun && (!b.isBlimp || a.affectsBlimps)) b.stunTicks = Math.max(b.stunTicks, b.isBlimp ? Math.round(a.stun * 0.5) : a.stun);
       if (a.slow && (!b.isBlimp || a.slow.affectsBlimps || a.affectsBlimps)) {
         if (a.slow.factor < b.slowFactor || b.slowTicks <= 0) b.slowFactor = a.slow.factor;
         b.slowTicks = Math.max(b.slowTicks, a.slow.ticks);
@@ -985,14 +1015,26 @@ export class World {
 
   private explode(x: number, y: number, radius: number, dmg: number, pierce: number, type: DamageType, owner: Defender | null, projId: number, camo: boolean, src: AttackSpec) {
     let hits = 0;
-    const list: Balloon[] = [];
-    this.grid.query(x, y, radius + 60, (b) => {
-      if (!b.alive || (b.camo && !camo)) return;
-      const dx = b.x - x, dy = b.y - y;
-      if (dx * dx + dy * dy <= (radius + b.radius) ** 2) list.push(b);
-    });
-    const fake: AttackSpec = { ...src, damage: dmg, dmgType: type, splash: undefined, bonus: undefined, knockback: undefined, cashPerPop: src.cashPerPop };
-    for (const b of list) { if (hits >= pierce) break; this.hitBalloon(b, fake, owner, projId, camo); hits++; }
+    // explode can recurse (hitBalloon → pops → nothing explodes synchronously today), but use a fresh buffer when nested to be safe
+    const nested = this.explodeDepth++ > 0;
+    const near = nested ? [] as Balloon[] : this.explodeBuf; near.length = 0;
+    this.grid.collect(x, y, radius + 60, near);
+    let n = 0;
+    for (let i = 0; i < near.length; i++) {
+      const b = near[i];
+      if (!b.alive || (b.camo && !camo)) continue;
+      const dx = b.x - x, dy = b.y - y; const rr = radius + b.radius;
+      if (dx * dx + dy * dy <= rr * rr) near[n++] = b;
+    }
+    near.length = n;
+    let specs = this.splashSpecs.get(src);
+    if (!specs) { specs = []; this.splashSpecs.set(src, specs); }
+    let fake: AttackSpec | undefined;
+    for (let i = 0; i < specs.length; i++) if (specs[i].damage === dmg && specs[i].dmgType === type) { fake = specs[i]; break; }
+    if (!fake) { fake = { ...src, damage: dmg, dmgType: type, splash: undefined, bonus: undefined, knockback: undefined, cashPerPop: src.cashPerPop }; if (specs.length < 8) specs.push(fake); }
+    for (let i = 0; i < n; i++) { if (hits >= pierce) break; this.hitBalloon(near[i], fake, owner, projId, camo); hits++; }
+    near.length = 0;
+    this.explodeDepth--;
     if (this.emitEvents) this.events.push({ e: 'explode', x, y, radius, dmgType: type });
   }
 
@@ -1009,7 +1051,8 @@ export class World {
     p.camo = d ? d.stats.camo : true; p.target = target; p.tx = tx; p.ty = ty; p.alive = true; p.visual = a.visual; p.size = a.size ?? 6;
     p.life = a.lifetime ?? Math.ceil(a.range / p.speed) + 10; p.turn = 0;
     if (p.flight === 'boomerang') {
-      const R = Math.max(30, Math.min(a.range, 300) / 2);
+      const dT = Math.sqrt((tx - x) * (tx - x) + (ty - y) * (ty - y));
+      const R = Math.max(30, Math.min(dT || a.range, a.range, 300) / 2); // loop passes through the target
       p.turn = p.speed / R; // radians per tick
       const start = ang - 1.5707963267948966;
       p.vx = dcos(start) * p.speed; p.vy = dsin(start) * p.speed; p.angle = start;
@@ -1050,7 +1093,8 @@ export class World {
       p.prevX = p.x; p.prevY = p.y;
       switch (p.flight) {
         case 'homing': {
-          if (!p.target || !p.target.alive) {
+          if (p.target && !p.target.alive) p.target = null;
+          if (!p.target && ((this.tick + p.id) & 3) === 0) {
             p.target = this.findTarget(p.x, p.y, 220, p.camo, 'first', false);
           }
           if (p.target) {
@@ -1087,6 +1131,11 @@ export class World {
   }
 
   private nearBuf: Balloon[] = [];
+  private targetBuf: Balloon[] = [];
+  private auraBuf: Balloon[] = [];
+  private explodeDepth = 0;
+  private explodeBuf: Balloon[] = [];
+  private splashSpecs = new WeakMap<AttackSpec, AttackSpec[]>();
   private collide(p: Projectile) {
     const a = p.attack;
     const px = p.x, py = p.y;

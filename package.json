@@ -16,7 +16,9 @@
     "audit:placement": "tsx scripts/placement-audit.ts",
     "audit:track": "tsx scripts/track-audit.ts",
     "playtest": "node scripts/playtest.mjs",
-    "check": "npm run typecheck && npm run test && npm run audit:track && npm run audit:placement"
+    "check": "npm run typecheck && npm run test && npm run audit:track && npm run audit:placement",
+    "freeze": "vite build --outDir dist-frozen --emptyOutDir",
+    "frozen": "vite preview --outDir dist-frozen --port 5173 --strictPort"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

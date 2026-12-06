@@ -1,0 +1,34 @@
+{
+  "description": "Final World.summary() after replaying the InputLog: create new World(log.config, DATA), then for each tick T < endTick issue every command logged at tick T before calling step(). Compare tick/round/cash/lives/pops/hash.",
+  "log": "log-picnic-brutal.json",
+  "config": {
+    "mapId": "picnic-park",
+    "difficulty": "brutal",
+    "mode": "standard",
+    "seed": 1,
+    "heroId": "tamsin"
+  },
+  "endTick": 73563,
+  "commands": 93,
+  "summary": {
+    "tick": 73563,
+    "round": 40,
+    "cash": 891,
+    "lives": 0,
+    "pops": 12429,
+    "state": "defeat",
+    "defenders": 9,
+    "popsByDefender": [
+      3006,
+      790,
+      1977,
+      3465,
+      206,
+      391,
+      2206,
+      388,
+      0
+    ],
+    "hash": "898894fd"
+  }
+}

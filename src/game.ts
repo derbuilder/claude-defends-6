@@ -66,6 +66,9 @@ export class Game {
   private time = 0;
   private musicTrack: 'calm' | 'intense' | 'boss' = 'calm';
   private gpuSampledRound = -1;
+  /** Scripted input log (play-test replays): commands are issued right before the tick they were recorded on. */
+  script: { commands: InputLog['commands']; i: number } | null = null;
+  maxStepsPerFrame = 0;
 
   constructor(readonly opts: GameOpts) {
     const { renderer, data } = opts;
@@ -136,9 +139,15 @@ export class Game {
     let steps = 0;
     if (!this.paused && !this.ended) {
       this.acc += dt * 60 * this.speed;
-      const maxSteps = 4 * this.speed;
-      while (this.acc >= 1 && steps < maxSteps) { this.world.step(); this.acc -= 1; steps++; }
-      if (this.acc > 2) this.acc = 0; // drop backlog instead of spiralling
+      const maxSteps = this.maxStepsPerFrame || (this.speed === 1 ? 2 : this.speed); // no catch-up bursts at 3x
+      const budget = this.script ? 1e9 : 13; // ms of sim per frame; the game slows slightly instead of hitching
+      while (this.acc >= 1 && steps < maxSteps && (steps === 0 || performance.now() - t0 < budget)) {
+        if (this.script) { const sc = this.script; while (sc.i < sc.commands.length && sc.commands[sc.i].tick === this.world.tick) this.world.issue(sc.commands[sc.i++].cmd); }
+        this.world.step(); this.acc -= 1; steps++;
+        if (this.world.state === 'defeat' || this.ended) break;
+      }
+      if (this.acc > 2 && !this.script) this.acc = 0; // drop backlog instead of spiralling
+      if (this.script) this.acc = Math.min(this.acc, maxSteps);
     }
     const t1 = performance.now();
     const alpha = this.paused ? 1 : Math.min(1, Math.max(0, this.acc));

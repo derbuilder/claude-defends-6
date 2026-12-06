@@ -15,7 +15,7 @@ import { bonusesFromSkills } from './meta/skilltree';
 import { DEFENDERS, DEFENDER_MAP } from './data/defenders';
 import { HEROES } from './data/heroes';
 import { MAPS } from './data/maps';
-import type { DataRegistry } from './sim/world';
+import { World, type DataRegistry } from './sim/world';
 import type { GameConfig, InputLog, Difficulty, SubMode } from './sim/types';
 import { DIFFICULTIES } from './sim/economy';
 import credits from '../CREDITS.md?raw';
@@ -96,18 +96,18 @@ const menus = new Menus({
   onResume: () => { const mg = save.midGame; if (mg) startGame(mg.log.config.mapId, mg.log.config.difficulty, mg.log.config.mode, mg.log.config.heroId ?? null, mg.log); },
 });
 
-function startGame(mapId: string, difficulty: Difficulty, mode: SubMode, heroId: string | null, resume: InputLog | null) {
+function startGame(mapId: string, difficulty: Difficulty, mode: SubMode, heroId: string | null, resume: InputLog | null, cfgOverride?: GameConfig) {
   stopGame();
   setBackdrop(false);
   document.body.classList.remove('menu-mode');
   menus.hide();
   const seedParam = params.get('seed');
-  const cfg: GameConfig = resume ? resume.config : {
+  const cfg: GameConfig = cfgOverride ?? (resume ? resume.config : {
     mapId, difficulty, mode, heroId,
     seed: seedParam ? parseInt(seedParam, 10) : (Math.floor(performance.now() * 1000) ^ (Date.now() & 0xffffffff)) >>> 0,
     bonuses: bonusesFromSkills(save.skills),
-    tierLocks: tierLocks(save, DEFENDERS),
-  };
+    tierLocks: mode === 'sandbox' ? undefined : tierLocks(save, DEFENDERS),
+  });
   lastCfg = cfg; playStart = performance.now(); continuesUsed = 0;
   resize();
   const skin = cfg.heroId ? heroSkinIndex(cfg.heroId) : 0;
@@ -231,7 +231,14 @@ async function bootApp() {
   // Testing hooks
   (window as unknown as Record<string, unknown>).__popfront = {
     THREE, DATA, startGame, menus, get game() { return game; }, get save() { return save; }, renderer,
-    replayHash: async (log: InputLog) => { const { World } = await import('./sim/world'); const w = new World(log.config, DATA); w.emitEvents = false; let k = 0; while (w.tick < log.endTick) { while (k < log.commands.length && log.commands[k].tick === w.tick) w.issue(log.commands[k++].cmd); w.step(); } return w.summary(); },
+    playLog: (log: InputLog, speed = 60) => {
+      const c = log.config;
+      startGame(c.mapId, c.difficulty, c.mode, c.heroId ?? null, null, c);
+      game!.script = { commands: log.commands, i: 0 };
+      game!.speed = speed; game!.maxStepsPerFrame = speed;
+      return game;
+    },
+    replayHash: async (log: InputLog) => { const w = new World(log.config, DATA); w.emitEvents = false; let k = 0; while (w.tick < log.endTick) { while (k < log.commands.length && log.commands[k].tick === w.tick) w.issue(log.commands[k++].cmd); w.step(); } return w.summary(); },
   };
   if (params.get('autostart')) {
     const [mapId, diff, mode] = params.get('autostart')!.split(',');
