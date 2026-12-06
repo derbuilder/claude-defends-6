@@ -1,0 +1,78 @@
+import type { MapDef } from '../../sim/types';
+import { blob, strip } from './shapes';
+
+export const dustbowlCanyon: MapDef = {
+  id: 'dustbowl-canyon',
+  name: 'Dustbowl Canyon',
+  difficulty: 'intermediate',
+  theme: 'canyon',
+  desc: 'Red mesas break the sightlines as the trail fords a lazy desert river twice.',
+  trackWidth: 24,
+  tracks: [[
+    [-60, 150], [150, 150], [270, 215], [300, 350], [225, 470], [210, 590], [320, 655], [455, 610],
+    [500, 470], [560, 355], [720, 330], [860, 395], [885, 530], [980, 620], [1100, 570], [1105, 420],
+    [1025, 300], [1010, 170], [1050, 40], [1070, -60],
+  ]],
+  water: [
+    // river, north reach (stops short of the ford)
+    strip([[575, -80], [590, 40], [620, 140], [640, 220], [645, 285]], [34, 34, 36, 34, 30]),
+    // river, south reach
+    strip([[655, 395], [660, 470], [690, 560], [700, 650], [730, 800]], [30, 36, 38, 36, 36]),
+    // oasis
+    blob(140, 330, 52, 64, { seed: 4, wob: 0.1 }),
+  ],
+  blocked: [
+    // dry chasm in the south-east
+    blob(1060, 700, 95, 34, { seed: 7, wob: 0.15, rot: -0.12 }),
+  ],
+  obstacles: [
+    { id: 'mesa-1', kind: 'mesa', x: 410, y: 300, radius: 55, blocksLOS: true, removeCost: 0 },
+    { id: 'mesa-2', kind: 'mesa', x: 790, y: 520, radius: 48, blocksLOS: true, removeCost: 1500 },
+    { id: 'mesa-3', kind: 'mesa', x: 850, y: 120, radius: 60, blocksLOS: true, removeCost: 0 },
+    { id: 'boulder-1', kind: 'boulder', x: 360, y: 520, radius: 22, blocksLOS: true, removeCost: 300 },
+    { id: 'boulder-2', kind: 'boulder', x: 1000, y: 470, radius: 24, blocksLOS: true, removeCost: 350 },
+    { id: 'cactus-1', kind: 'cactus', x: 60, y: 520, radius: 14, blocksLOS: false, removeCost: 200 },
+    { id: 'cactus-2', kind: 'cactus', x: 1150, y: 260, radius: 14, blocksLOS: false, removeCost: 200 },
+    { id: 'boulder-3', kind: 'boulder', x: 310, y: 60, radius: 20, blocksLOS: true, removeCost: 250 },
+    { id: 'skull', kind: 'skull', x: 520, y: 690, radius: 18, blocksLOS: false, removeCost: 400 },
+  ],
+  props: [
+    { kind: 'cactus', x: 40, y: 40 },
+    { kind: 'cactus', x: 210, y: 60, scale: 0.8 },
+    { kind: 'cactus', x: 480, y: 120 },
+    { kind: 'cactus', x: 740, y: 260, scale: 0.9 },
+    { kind: 'cactus', x: 1170, y: 400 },
+    { kind: 'cactus', x: 950, y: 380, scale: 0.8 },
+    { kind: 'cactus', x: 300, y: 700 },
+    { kind: 'cactus', x: 90, y: 680, scale: 1.1 },
+    { kind: 'cactus', x: 600, y: 520 },
+    { kind: 'cactus', x: 1180, y: 160 },
+    { kind: 'rock', x: 150, y: 420, scale: 0.8 },
+    { kind: 'rock', x: 520, y: 220, scale: 0.7 },
+    { kind: 'rock', x: 760, y: 420 },
+    { kind: 'rock', x: 1150, y: 680, scale: 1.2 },
+    { kind: 'rock', x: 840, y: 680, scale: 0.9 },
+    { kind: 'rock', x: 960, y: 270, scale: 0.7 },
+    { kind: 'rock', x: 30, y: 250, scale: 0.8 },
+    { kind: 'rock', x: 380, y: 410, scale: 0.6 },
+    { kind: 'drybush', x: 250, y: 380 },
+    { kind: 'drybush', x: 560, y: 600 },
+    { kind: 'drybush', x: 700, y: 60 },
+    { kind: 'drybush', x: 1100, y: 330 },
+    { kind: 'drybush', x: 870, y: 640 },
+    { kind: 'drybush', x: 420, y: 700 },
+    { kind: 'reeds', x: 105, y: 300 },
+    { kind: 'reeds', x: 690, y: 500 },
+    { kind: 'reeds', x: 600, y: 180 },
+    { kind: 'palm', x: 200, y: 280 },
+    { kind: 'palm', x: 90, y: 400 },
+    { kind: 'bridge', x: 650, y: 337, rot: 0.05 },
+    { kind: 'wagon', x: 1150, y: 470, rot: 1.4 },
+    { kind: 'barrel', x: 1172, y: 505 },
+    { kind: 'sign', x: 70, y: 210 },
+    { kind: 'bones', x: 960, y: 690 },
+    { kind: 'tumbleweed', x: 640, y: 420 },
+  ],
+  ambient: ['birds', 'waves'],
+  palette: [0xe0a66a, 0xd08c55, 0xc27a4a],
+};

@@ -77,14 +77,14 @@ export function regrowStep(orig: BalloonType, cur: BalloonType): BalloonType | n
   const hit = regrowCache.get(key);
   if (hit !== undefined) return hit;
   // DFS from orig to cur in the child tree; return node before cur.
-  let result: BalloonType | null = null;
+  let result = null as BalloonType | null;
   const dfs = (node: BalloonType, parent: BalloonType | null): boolean => {
     if (node === cur) { result = parent; return true; }
     for (const c of BALLOONS[node].children) if (dfs(c.type, node)) return true;
     return false;
   };
   dfs(orig, null);
-  if (result && BALLOONS[result].isBlimp) result = null; // never regrow into blimps
+  if (result !== null && BALLOONS[result as BalloonType].isBlimp) result = null; // never regrow into blimps
   regrowCache.set(key, result);
   return result;
 }
