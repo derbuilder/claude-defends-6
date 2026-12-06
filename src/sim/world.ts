@@ -410,7 +410,7 @@ export class World {
   private cmdPower(c: Extract<Command, { t: 'power' }>) {
     if (this.config.mode === 'purist') { this.err('No powers in Purist Run'); return; }
     switch (c.power) {
-      case 'cashDrop': this.addCash(1000, null); break;
+      case 'cashDrop': this.addCash(this.halfCash(1000), null); break;
       case 'rapidFire': this.globalRapidTicks = 900; break;
       case 'roadSpikes': for (let t = 0; t < this.tracks.length; t++) this.spawnPile(null, t, this.tracks[t].length * 0.85, 40, 1, 'normal', 3600); break;
       case 'instantDefender': {
@@ -486,7 +486,7 @@ export class World {
     // income towers → crates
     if (this.config.mode !== 'purist') {
       for (const d of this.defenders) {
-        const inc = d.stats.income;
+        const inc = this.halfCash(d.stats.income);
         if (inc <= 0) continue;
         if (d.stats.extra['bank']) {
           const cap = d.stats.extra['bankCap'] ?? 10000;
@@ -565,6 +565,9 @@ export class World {
     this.spawning = true;
     if (this.emitEvents) this.events.push({ e: 'bossPhase', phase: b.bossPhase, x: b.x, y: b.y });
   }
+
+  /** Half Cash mode halves every income source (pops/round bonus/start cash are handled in economy.ts). */
+  private halfCash(v: number): number { return this.config.mode === 'halfCash' ? Math.floor(v / 2) : v; }
 
   private releaseBalloon(b: Balloon) { b.alive = false; b.dots = null; this.balloonPool.push(b); }
 
@@ -674,7 +677,7 @@ export class World {
     if (def.isBlimp) {
       this.stats.blimpsPopped++;
       if (b.bossTier) {
-        const bounty = this.config.mode === 'purist' ? 0 : BOSS_BOUNTY * b.bossTier;
+        const bounty = this.config.mode === 'purist' ? 0 : this.halfCash(BOSS_BOUNTY * b.bossTier);
         if (bounty) this.addCash(bounty, owner);
         this.stats.bossesDefeated++;
         if (this.emitEvents) this.events.push({ e: 'bossDefeated', tier: b.bossTier, bounty, x: b.x, y: b.y });
@@ -1080,7 +1083,7 @@ export class World {
     if (dmg > 0) this.damage(b, dmg, a.dmgType, owner, projId, camo);
     if (a.cashPerPop && owner) {
       const popped = owner.pops - before;
-      if (popped > 0 && this.config.mode !== 'purist') this.addCash(Math.round(popped * a.cashPerPop), owner);
+      if (popped > 0 && this.config.mode !== 'purist') this.addCash(this.halfCash(Math.round(popped * a.cashPerPop)), owner);
     }
   }
 
@@ -1255,7 +1258,7 @@ export class World {
       case 'freezeAll': for (const b of this.balloons) if (!b.isBlimp && !isImmune(b.type, 'cold')) b.freezeTicks = Math.max(b.freezeTicks, ab.duration); break;
       case 'slowAll': this.globalSlowTicks = Math.max(this.globalSlowTicks, ab.duration); break;
       case 'spawnSpikes': for (let t = 0; t < this.tracks.length; t++) this.spawnPile(null, t, this.tracks[t].length * 0.8, Math.max(1, ab.value), 2, 'normal', 2400); break;
-      case 'cashDrop': if (this.config.mode !== 'purist') this.addCash(ab.value, d); break;
+      case 'cashDrop': if (this.config.mode !== 'purist') this.addCash(this.halfCash(ab.value), d); break;
       case 'blimpStrike': {
         let best: Balloon | null = null;
         for (const b of this.balloons) if (b.alive && (!best || b.rank > best.rank || (b.rank === best.rank && b.progress > best.progress))) best = b;
