@@ -104,6 +104,51 @@ function defaultMounts(k: Ctx, rig: Rig): THREE.Matrix4[] {
 // ---------------------------------------------------------------------------
 type Design = (k: Ctx) => Layout;
 
+// --- sea helpers (Pearl Diver / Tide Caller) ---
+const PEARL_C = 0xf6f0fb;
+
+/** Foam ring + a few foam blobs at the waterline around a water defender. */
+function seaFoam(k: Ctx, R: number, seed: number): void {
+  const mb = k.mb;
+  mb.add(P.torus(0.2, 3, 14), C.white, [0, 0.03, 0], [R, R, 0.3], [HALF, 0, 0]);
+  const rnd = prng(seed);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * TAU + rnd() * 0.5;
+    const r = R + (rnd() - 0.4) * 0.12;
+    mb.add(P.icosa(), i % 2 ? C.white : tint(C.skyBlue, 0.6), [Math.cos(a) * r, 0.04, Math.sin(a) * r], [0.12 + rnd() * 0.08, 0.04, 0.09]);
+  }
+}
+
+/** A little crab companion (faces +X). */
+function crab(k: Ctx, p: V3, ry: number, s: number, col: number): void {
+  const mb = k.mb;
+  mb.push(p, [0, ry, 0], s);
+  mb.add(P.sphere(8, 5), col, [0, 0.1, 0], [0.2, 0.09, 0.24]);
+  for (const z of [1, -1]) {
+    mb.along(P.cyl(3), col, [0.12, 0.14, 0.07 * z], [0.15, 0.26, 0.07 * z], 0.018);
+    mb.add(P.icosa(), C.white, [0.15, 0.27, 0.07 * z], 0.035);
+    mb.add(P.octa(), C.pupil, [0.18, 0.27, 0.07 * z], 0.02);
+    // claw
+    mb.along(P.cyl(3), col, [0.12, 0.08, 0.17 * z], [0.28, 0.1, 0.24 * z], 0.03);
+    mb.add(P.icosa(), shade(col, 0.9), [0.32, 0.11, 0.25 * z], [0.08, 0.05, 0.06]);
+    mb.add(P.cone(4), shade(col, 0.8), [0.4, 0.11, 0.25 * z], [0.03, 0.08, 0.03], [0, 0, -HALF]);
+    // legs
+    for (let i = 0; i < 2; i++) mb.along(P.cyl(3), shade(col, 0.85), [-0.04 + i * 0.1, 0.08, 0.2 * z], [-0.08 + i * 0.1, 0.0, 0.32 * z], 0.018);
+  }
+  mb.pop();
+}
+
+/** A pile of pearls (count grows with n) centred at p. */
+function pearlPile(k: Ctx, p: V3, n: number, seed: number, special = -1): void {
+  const rnd = prng(seed);
+  for (let i = 0; i < n; i++) {
+    const a = rnd() * TAU, r = rnd() * 0.13 * Math.min(1, 0.4 + i * 0.08);
+    const y = p[1] + Math.floor(i / 5) * 0.06 + rnd() * 0.02;
+    const col = special >= 0 && i % 4 === 3 ? special : i % 5 === 2 ? 0xffd6e6 : PEARL_C;
+    k.mb.add(P.icosa(), col, [p[0] + Math.cos(a) * r, y, p[2] + Math.sin(a) * r], 0.055);
+  }
+}
+
 const DESIGNS: Record<string, Design> = {
   pinFlinger(k) {
     const rig = otterAt(k, [0, 0, 0], 0, 1, { armR: 'reach' });
@@ -631,6 +676,129 @@ const DESIGNS: Record<string, Design> = {
     }
     const mounts = [rootF(k, [0.4, ph + 0.04, -0.4]), rootF(k, [0.75, 0, 0.6]), rootF(k, [0.75, 0, -0.65]), rootF(k, [-0.3, ph + 0.04, 0.42])];
     return { rig, mounts, freeL: false };
+  },
+
+  pearlDiver(k) {
+    const mb = k.mb;
+    const [t0, t1, t2] = k.tiers;
+    const deck = 0.27;
+    seaFoam(k, 1.12, 21);
+    // log raft
+    for (let i = -2; i <= 2; i++) {
+      const z = i * 0.33, L = 0.98 - Math.abs(i) * 0.1;
+      const col = i % 2 ? C.wood : shade(C.wood, 0.88);
+      mb.along(P.cyl(7), col, [-L, 0.1, z], [L, 0.1, z], 0.17);
+    }
+    for (const x of [-0.6, 0.6]) mb.add(P.box(), C.rope, [x, deck, 0], [0.07, 0.03, 1.45]);
+    // life ring on the back corner
+    mb.add(P.torus(0.32, 3, 10), C.red, [-0.62, deck + 0.04, -0.5], [0.2, 0.2, 0.22], [HALF, 0, 0]);
+    for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.4; mb.add(P.box(), C.white, [-0.62 + Math.cos(a) * 0.2, deck + 0.05, -0.5 + Math.sin(a) * 0.2], [0.07, 0.07, 0.1], [0, -a, 0]); }
+    // wicker pearl basket: the haul grows with path-1 tiers
+    const bx = 0.5, bz = 0.42;
+    mb.add(P.cyl(8, 1, 0.8), 0xb8863e, [bx, deck + 0.1, bz], [0.24, 0.2, 0.24]);
+    mb.add(P.torus(0.15, 3, 10), shade(0xb8863e, 0.8), [bx, deck + 0.2, bz], [0.24, 0.24, 0.2], [HALF, 0, 0]);
+    pearlPile(k, [bx, deck + 0.22, bz], 4 + t0 * 3, 3, t0 >= 4 ? 0x2a2438 : -1);
+    // big open clam with a prize pearl at the bow
+    mb.push([0.66, deck, -0.3], [0, 0.5, 0], 1.25);
+    mb.add(P.hemi(8, 3), shade(0xf0d8e0, 0.8), [0, 0.07, 0], [0.24, 0.07, 0.21], [Math.PI, 0, 0]);
+    mb.push([-0.2, 0.07, 0], [0, 0, 0.9]);
+    mb.add(P.hemi(8, 3), 0xf0d8e0, [0.2, 0, 0], [0.24, 0.08, 0.21]);
+    mb.pop();
+    mb.add(P.sphere(8, 6), t0 >= 3 ? 0xffd0e8 : PEARL_C, [0.03, 0.13, 0], 0.09 + 0.012 * t0);
+    mb.pop();
+    // crab companion
+    crab(k, [-0.55, deck, 0.42], 0.6, 0.85, 0xe8643a);
+    // vault path: coin stacks on the raft
+    for (let i = 0; i < Math.min(4, t1); i++) {
+      const p: V3 = [-0.05 + i * 0.13, deck, -0.5];
+      for (let j = 0; j <= i; j++) mb.add(P.cyl(6), j % 2 ? C.goldDark : C.gold, [p[0], p[1] + 0.025 + j * 0.045, p[2]], [0.07, 0.022, 0.07]);
+    }
+    // tier >= 3: a striped beach parasol for the successful diver
+    if (k.tmax >= 3) {
+      const px = -0.78, pz = -0.05;
+      mb.along(P.cyl(5), C.white, [px, deck, pz], [px + 0.08, deck + 1.35, pz], 0.025);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * TAU;
+        mb.push([px + 0.08, deck + 1.32, pz], [0, -a, 0]);
+        mb.add(P.cylArc(2, 0.02, 1, 0, Math.PI / 4), i % 2 ? C.white : k.outfit, [0, -0.12, 0], [0.62, 0.24, 0.62], [0, 0, 0]);
+        mb.pop();
+      }
+      mb.add(P.sphere(6, 4), k.accent, [px + 0.08, deck + 1.36, pz], 0.05);
+    }
+    // the diver
+    const rig = otterAt(k, [0.0, deck, -0.02], 0, 0.78, { armR: 'up', armL: 'forward' });
+    hat(k, rig, (m) => {
+      m.add(P.hemi(8, 3), k.accent, [0, -0.14, 0], [0.41, 0.24, 0.41]);
+      m.add(P.torus(0.22, 3, 10), shade(k.accent, 0.8), [0, -0.14, 0], [0.41, 0.41, 0.35], [HALF, 0, 0]);
+      for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; m.add(P.octa(), C.white, [Math.cos(a) * 0.25, 0.0, Math.sin(a) * 0.25], [0.06, 0.03, 0.06]); }
+      return 0.08;
+    });
+    at(k, rig.handR, () => {
+      mb.add(P.sphere(8, 6), t2 >= 5 ? 0xfff2c0 : PEARL_C, [0.04, 0.15, 0], 0.13 + 0.01 * k.tmax);
+      mb.add(P.octa(), C.white, [0.09, 0.22, 0.04], 0.04);
+      mb.mark('muzzle', [0.04, 0.15, 0]);
+    });
+    const mounts = [rootF(k, [-0.8, deck, 0.25]), rootF(k, [0.15, 0, -1.08]), rootF(k, [0.2, 0, 1.08]), rootF(k, [1.12, 0, 0.3])];
+    return { rig, mounts, freeL: true };
+  },
+
+  tideCaller(k) {
+    const mb = k.mb;
+    const [t0, t1, t2] = k.tiers;
+    seaFoam(k, 1.08, 44);
+    // sea stack: craggy rock with a mossy top, barnacles and a starfish
+    const stone = 0x7d8a86;
+    mb.add(P.dodeca(), stone, [0, 0.2, 0], [0.92, 0.42, 0.82]);
+    mb.add(P.icosa(), shade(stone, 0.85), [0.55, 0.12, 0.45], [0.42, 0.3, 0.36], [0.3, 0.5, 0]);
+    mb.add(P.icosa(), tint(stone, 0.1), [-0.55, 0.1, -0.45], [0.46, 0.28, 0.4], [0.2, 1.1, 0.1]);
+    mb.add(P.icosa(), shade(stone, 0.9), [-0.45, 0.08, 0.6], [0.3, 0.2, 0.28]);
+    mb.add(P.cyl(8), 0x5a8a4a, [0, 0.55, 0], [0.62, 0.06, 0.55]);
+    const rnd = prng(9);
+    for (let i = 0; i < 5; i++) {
+      const a = rnd() * TAU;
+      mb.add(P.cone(4), 0xe8e0d0, [Math.cos(a) * 0.82, 0.18 + rnd() * 0.12, Math.sin(a) * 0.74], [0.05, 0.07, 0.05]);
+    }
+    mb.add(SHAPES.star5(), 0xff8a3a, [0.78, 0.3, -0.3], [0.14, 0.14, 0.04], [0, 0.4, 0.5]);
+    // tide pool shells on the rock top grow with the whirlpool path
+    for (let i = 0; i < t1; i++) {
+      const a = 2.0 + i * 0.7;
+      mb.add(P.hemi(6, 2), i % 2 ? 0xffd0b0 : 0xf0e8d8, [Math.cos(a) * 0.48, 0.57, Math.sin(a) * 0.42], [0.08, 0.04, 0.08]);
+    }
+    // the shaman
+    const rig = otterAt(k, [-0.08, 0.57, 0], 0, 0.82, { armR: 'up', armL: 'forward', outfit: k.outfit });
+    // kelp skirt
+    at(k, rig.belt, () => {
+      for (let i = 0; i < 8; i++) {
+        const th = (i / 8) * TAU;
+        mb.add(SHAPES.leaf(), i % 2 ? 0x3a8a5a : 0x2f6a4a, [Math.cos(th) * 0.5, -0.32, Math.sin(th) * 0.5], [0.55, 0.27, 0.03], [0, HALF - th, -HALF + 0.15]);
+      }
+      mb.add(P.torus(0.2, 3, 10), 0x6a4a2a, [0, 0, 0], [0.5, 0.5, 0.3], [HALF, 0, 0]);
+    });
+    // shell headband with a feather-like fin
+    hat(k, rig, (m) => {
+      m.add(P.torus(0.2, 3, 10), 0x6a4a2a, [0, -0.2, 0], [0.42, 0.42, 0.3], [HALF, 0, 0]);
+      for (const z of [-0.18, 0, 0.18]) {
+        m.add(P.hemi(6, 2), z === 0 ? 0xffc0a0 : 0xf0e8d8, [0.36, -0.12 + (z === 0 ? 0.05 : 0), z], [0.09, 0.04, 0.09], [0, 0, -HALF + 0.3]);
+      }
+      m.add(SHAPES.leaf(), k.accent, [-0.25, 0.08, 0.2], [0.45, 0.18, 0.03], [0.3, 0.4, 1.2]);
+      return 0.04;
+    });
+    // driftwood staff with a swirling water orb (charged with lightning on the storm path)
+    k.mb.pushAbs(rig.handR).push([0, 0, 0], undefined, 1.1 * k.ws);
+    mb.along(P.cyl(5, 0.8, 1), 0xa08a6a, [0, -0.8, 0], [0.04, 0.2, 0], 0.05);
+    mb.along(P.cyl(5, 0.6, 0.8), 0xa08a6a, [0.04, 0.2, 0], [-0.02, 0.82, 0], 0.045);
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU; mb.along(P.cyl(4, 0.4, 1), 0x8a7458, [-0.02, 0.78, 0], [Math.cos(a) * 0.13, 1.02, Math.sin(a) * 0.13], 0.025); }
+    const orbR = 0.13 + 0.02 * t0;
+    const orbC = t2 >= 3 ? 0x9ff0ff : 0x4fd0f0;
+    mb.add(P.sphere(8, 6), orbC, [-0.02, 1.0, 0], orbR);
+    mb.add(P.icosa(), C.white, [0.03, 1.05, 0.04], orbR * 0.35);
+    mb.add(P.torus(0.12, 3, 14), tint(orbC, 0.5), [-0.02, 1.0, 0], [orbR * 1.5, orbR * 1.5, orbR * 1.5], [HALF + 0.5, 0, 0.3]);
+    if (t2 >= 3) for (let i = 0; i < 3; i++) mb.add(SHAPES.bolt(), C.flame, [-0.02 + Math.cos(i * 2.1) * 0.2, 1.0, Math.sin(i * 2.1) * 0.2], [0.14, 0.22, 0.03], [0, -i * 2.1, 0.3]);
+    if (t0 >= 2) for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU; mb.add(P.icosa(), C.white, [-0.02 + Math.cos(a) * orbR * 1.25, 0.94 + (i % 2) * 0.1, Math.sin(a) * orbR * 1.25], 0.035); }
+    mb.mark('muzzle', [-0.02, 1.0, 0]);
+    k.mb.pop().pop();
+    const mounts = [rootF(k, [0.55, 0.38, 0.45]), rootF(k, [-0.6, 0.34, -0.45]), rootF(k, [0.75, 0, -0.75]), rootF(k, [-0.8, 0, 0.7])];
+    return { rig, mounts, freeL: true };
   },
 };
 

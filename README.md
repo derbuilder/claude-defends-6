@@ -7,8 +7,8 @@
 Built with TypeScript, Three.js and Vite. The simulation is fully deterministic (fixed 60 Hz tick, seeded RNG, integer money/HP) and completely separate from rendering, so whole games can be replayed from an input log and simulated headlessly at thousands of times real speed.
 
 ## Content
-- **21 defenders** in 4 categories (Primary, Military, Magic, Support), each with **3 upgrade paths × 5 tiers** (315 upgrades), crosspath rules (e.g. 5-2-0) and one tier-5 per path at a time. Every tier changes the model.
-- **4 heroes** (levels 1–20, two active abilities, 2 skins each, speech-bubble barks).
+- **23 defenders** in 4 categories (Primary, Military, Magic, Support), each with **3 upgrade paths × 5 tiers** (345 upgrades), including two water specialists: the Pearl Diver (income) and the Tide Caller (waves, whirlpools, storms), crosspath rules (e.g. 5-2-0) and one tier-5 per path at a time. Every tier changes the model.
+- **8 heroes** (levels 1–20, two active abilities, 2 skins each, speech-bubble barks), including animal companions: a heron, a beaver and a badger.
 - **17 balloon types**: Red, Blue, Green, Yellow, Pink, Black, White, Purple, Lead, Zebra, Rainbow, Ceramic and the blimps Hauler, Bruiser, Colossus, Phantom and Leviathan. Camo, Regrow and Fortified modifiers stack on any balloon.
 - **6 maps**: Picnic Park, Gull Harbour, Dustbowl Canyon, Frostvale Village, Cinderworks and Skyreach Isles (two tracks).
 - **100 authored rounds** (80 on Breeze/Steady), then endless freeplay with ramping blimp HP and speed.

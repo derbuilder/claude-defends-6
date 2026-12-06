@@ -494,6 +494,160 @@ ACC.quiver = { slot: 'back', def: 0x7a4a2a, draw: (mb, c) => {
   }
 } };
 
+// ---- sea parts for the water defenders (Pearl Diver, Tide Caller; owner: defenders agent) ----
+const PEARL_W = 0xf6f0fb;
+function clamShell(mb: MB, c: number, p: V3, ry: number, s: number, pearl: number): void {
+  mb.push(p, [0, ry, 0], s);
+  mb.add(P.hemi(8, 3), shade(c, 0.8), [0, 0.07, 0], [0.24, 0.07, 0.21], [Math.PI, 0, 0]);
+  mb.push([-0.2, 0.07, 0], [0, 0, 0.85]);
+  mb.add(P.hemi(8, 3), c, [0.2, 0, 0], [0.24, 0.08, 0.21]);
+  mb.pop();
+  mb.add(sphS(), pearl, [0.03, 0.11, 0], 0.075);
+  mb.add(P.octa(), C.white, [0.05, 0.15, 0.03], 0.025);
+  mb.pop();
+}
+ACC.snorkel = { slot: 'face', def: 0x3fb8e0, draw: (mb, c) => {
+  mb.add(P.torus(0.2, 3, 12), shade(c, 0.6), [0, 0.2, 0], [0.415, 0.415, 0.17], [HALF, 0, 0]);
+  mb.add(P.sphere(8, 4), c, [0.33, 0.2, 0], [0.1, 0.14, 0.27]);
+  mb.add(P.sphere(8, 4), C.glass, [0.37, 0.2, 0], [0.08, 0.12, 0.24]);
+  mb.add(P.octa(), C.white, [0.43, 0.25, 0.1], 0.03);
+  mb.along(P.cyl(5), c, [0.08, -0.12, 0.43], [0.04, 0.62, 0.43], 0.04);
+  mb.along(P.cyl(5), c, [0.08, -0.12, 0.43], [0.34, -0.2, 0.18], 0.035);
+  mb.add(P.icosa(), C.fire, [0.04, 0.64, 0.43], 0.055);
+} };
+ACC.pearl_strand = { slot: 'shoulders', def: 0x2a2438, draw: (mb, c) => {
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU;
+    const dip = Math.max(0, Math.cos(a)) * 0.07;
+    mb.add(P.octa(), PEARL_W, [Math.cos(a) * 0.38, -0.02 - dip, Math.sin(a) * 0.38], 0.05);
+  }
+  mb.add(P.sphere(8, 6), c, [0.43, -0.17, 0], 0.09);
+  mb.add(P.octa(), tint(c, 0.6), [0.49, -0.13, 0.03], 0.03);
+} };
+ACC.clam_bed = { slot: 'base', def: 0xf0d8e0, draw: (mb, c, n) => {
+  for (let i = 0; i < 3; i++) {
+    const a = Math.PI * 0.75 + i * 0.55 + n * 1.6;
+    clamShell(mb, c, [Math.cos(a) * 1.12, 0.02, Math.sin(a) * 1.12], -a + Math.PI, 1.05 - i * 0.12, i === 1 ? 0xffd0e0 : PEARL_W);
+  }
+} };
+ACC.pearl_chest = { slot: 'mount', def: 0xf2c230, draw: (mb, c) => {
+  mb.add(P.box(), C.darkWood, [0, 0.14, 0], [0.42, 0.26, 0.3]);
+  for (const x of [-0.15, 0.15]) mb.add(P.box(), c, [x, 0.14, 0], [0.05, 0.27, 0.31]);
+  mb.add(P.box(), c, [0.21, 0.16, 0], [0.02, 0.08, 0.07]);
+  mb.push([-0.21, 0.27, 0], [0, 0, 0.75]);
+  mb.add(P.cylArc(8, 1, 1, 0, Math.PI), C.wood, [0.21, 0, 0], [0.15, 0.42, 0.15], [HALF, 0, HALF]);
+  mb.pop();
+  const rnd = prng(31);
+  for (let i = 0; i < 9; i++) mb.add(P.icosa(), i % 3 ? PEARL_W : 0xffc8dc, [-0.13 + rnd() * 0.26, 0.29 + rnd() * 0.06, -0.1 + rnd() * 0.2], 0.05);
+  mb.add(P.cyl(8), c, [0.1, 0.3, 0.08], [0.06, 0.015, 0.06]);
+} };
+ACC.coral_crown = { slot: 'hat', def: 0xff8aa8, draw: (mb, c) => {
+  mb.add(P.cyl(10), shade(c, 0.75), [0, -0.04, 0], [0.31, 0.09, 0.31]);
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * TAU;
+    const h = 0.22 + (i % 2) * 0.1;
+    const b: V3 = [Math.cos(a) * 0.27, -0.01, Math.sin(a) * 0.27];
+    const t: V3 = [Math.cos(a) * 0.36, h, Math.sin(a) * 0.36];
+    mb.along(P.cyl(4, 0.55, 1), c, b, t, 0.04);
+    mb.along(P.cyl(3, 0.5, 1), c, [(b[0] + t[0]) / 2, h * 0.5, (b[2] + t[2]) / 2], [t[0] * 1.15, h * 0.75, t[2] * 1.15], 0.025);
+    mb.add(P.octa(), tint(c, 0.4), t, 0.045);
+  }
+  mb.add(P.sphere(8, 6), PEARL_W, [0.33, 0.05, 0], 0.08);
+  return 0.32;
+} };
+ACC.coral_ring = { slot: 'base', def: 0xff7a6a, draw: (mb, c) => {
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * TAU + 0.25;
+    const R = 1.12;
+    const col = i % 3 === 0 ? c : i % 3 === 1 ? 0xffb03a : 0xb070e0;
+    const o: V3 = [Math.cos(a) * R, 0, Math.sin(a) * R];
+    for (let j = 0; j < 3; j++) {
+      const da = (j - 1) * 0.5;
+      const t: V3 = [o[0] + Math.cos(a + da) * 0.15, 0.22 + j * 0.07, o[2] + Math.sin(a + da) * 0.15];
+      mb.along(P.cyl(3, 0.5, 1), col, o, t, 0.05);
+      mb.add(P.octa(), tint(col, 0.35), t, 0.05);
+    }
+  }
+} };
+ACC.shell_sling = { slot: 'weapon', def: 0xc08a5a, draw: (mb, c) => {
+  mb.along(P.cyl(5), C.darkWood, [0, -0.16, 0], [0, 0.12, 0], 0.035);
+  for (const s of [1, -1]) {
+    mb.along(P.cyl(5), C.darkWood, [0, 0.12, 0], [0.03, 0.33, 0.1 * s], 0.03);
+    mb.along(P.box(), 0xd0503a, [0.03, 0.33, 0.1 * s], [-0.13, 0.29, 0.02 * s], 0.014, 0.014);
+  }
+  mb.add(P.hemi(8, 3), c, [-0.14, 0.29, 0], [0.08, 0.035, 0.08], [0, 0, HALF]);
+  mb.mark('wtip', [0.03, 0.33, 0]);
+} };
+ACC.buoy_lamp = { slot: 'mount', def: 0xe23b2e, draw: (mb, c) => {
+  mb.add(P.cyl(8, 0.75, 1), C.white, [0, 0.22, 0], [0.19, 0.44, 0.19]);
+  mb.add(P.cyl(8, 0.88, 1), c, [0, 0.1, 0], [0.198, 0.2, 0.198]);
+  mb.add(P.cyl(8), c, [0, 0.36, 0], [0.16, 0.09, 0.16]);
+  mb.add(P.torus(0.3, 3, 10), shade(c, 0.8), [0, 0.03, 0], [0.22, 0.22, 0.2], [HALF, 0, 0]);
+  mb.add(P.cyl(6), C.darkMetal, [0, 0.46, 0], [0.1, 0.04, 0.1]);
+  mb.add(P.cyl(6), C.flame, [0, 0.55, 0], [0.07, 0.14, 0.07]);
+  mb.add(P.cone(6), C.darkMetal, [0, 0.67, 0], [0.11, 0.1, 0.11]);
+} };
+ACC.kelp_cloak = { slot: 'shoulders', def: 0x3a8a5a, draw: (mb, c) => {
+  mb.add(P.torus(0.28, 3, 10), shade(c, 0.8), [0, -0.01, 0], [0.37, 0.37, 0.32], [HALF, 0, 0]);
+  for (let i = 0; i < 7; i++) {
+    const th = Math.PI * (0.55 + (i / 6) * 0.9);
+    const L = 0.75 + (i % 3) * 0.12;
+    mb.add(SHAPES.leaf(), i % 2 ? c : shade(c, 0.78), [Math.cos(th) * 0.43, -0.05 - L * 0.5, Math.sin(th) * 0.43], [L, 0.34, 0.03], [0, HALF - th, -HALF]);
+  }
+  mb.add(P.hemi(6, 2), 0xf0d0b0, [0.36, -0.03, 0.12], [0.07, 0.03, 0.07], [0, 0, -HALF]);
+} };
+ACC.conch = { slot: 'weapon', def: 0xf0d8c0, draw: (mb, c) => {
+  mb.along(P.cone(8), c, [0.42, 0.12, 0], [-0.12, 0.14, 0], 0.16);
+  for (let i = 0; i < 3; i++) mb.add(P.torus(0.25, 3, 8), shade(c, 0.85), [0.02 + i * 0.12, 0.13, 0], [0.06 + i * 0.035, 0.06 + i * 0.035, 0.06], [0, HALF, 0]);
+  for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU; mb.along(P.cone(4), tint(c, 0.2), [0.2, 0.12 + Math.cos(a) * 0.09, Math.sin(a) * 0.09], [0.2, 0.12 + Math.cos(a) * 0.17, Math.sin(a) * 0.17], 0.025); }
+  mb.add(sphS(), 0xff9a8a, [0.43, 0.12, 0], [0.03, 0.15, 0.15]);
+  mb.mark('wtip', [0.45, 0.12, 0]);
+} };
+ACC.trident = { slot: 'weapon', def: 0xffd23a, draw: (mb, c) => {
+  mb.along(P.cyl(6), shade(c, 0.7), [0, -0.75, 0], [0, 0.8, 0], 0.035);
+  mb.add(P.torus(0.3, 3, 8), c, [0, 0.8, 0], [0.09, 0.09, 0.09], [HALF, 0, 0]);
+  mb.along(P.box(), c, [0, 0.82, -0.17], [0, 0.82, 0.17], 0.04, 0.04);
+  for (const z of [-0.17, 0, 0.17]) {
+    mb.along(P.cyl(5), c, [0, 0.82, z], [0, 1.08 + (z === 0 ? 0.08 : 0), z], 0.028);
+    mb.along(P.cone(5), tint(c, 0.4), [0, 1.08 + (z === 0 ? 0.08 : 0), z], [0, 1.22 + (z === 0 ? 0.08 : 0), z], 0.045);
+  }
+  mb.mark('wtip', [0, 1.2, 0]);
+} };
+ACC.whirl_aura = { slot: 'aura', def: 0x3a9ad0, draw: (mb, c, n) => {
+  for (let i = 0; i < 3; i++) {
+    const R = 1.08 + n * 0.16 - i * 0.17;
+    mb.add(P.torus(0.2, 3, 12, Math.PI * 1.25), i % 2 ? tint(c, 0.4) : c, [0, 0.03 + i * 0.012 + n * 0.02, 0], [R, R, 0.3], [HALF, 0, i * 2.2 + n * 1.1]);
+  }
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * TAU + n * 0.4;
+    const R = 1.0 + n * 0.16 + (i % 2) * 0.12;
+    mb.add(P.icosa(), C.white, [Math.cos(a) * R, 0.05, Math.sin(a) * R], [0.09, 0.035, 0.09]);
+  }
+} };
+ACC.wave_crest = { slot: 'aura', def: 0x5fd0f0, draw: (mb, c, n) => {
+  const R = 1.1 + n * 0.15;
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * TAU + 0.6 + n * 0.78;
+    mb.push([Math.cos(a) * R, 0, Math.sin(a) * R], [0, -a, 0]);
+    mb.add(P.torus(0.35, 3, 8, Math.PI * 1.25), c, [0.02, 0.2 + n * 0.05, 0], [0.18, 0.2, 0.6], [0, 0, -0.3]);
+    mb.add(P.icosa(), C.white, [0.19, 0.32 + n * 0.05, 0], [0.07, 0.06, 0.18]);
+    mb.pop();
+  }
+} };
+ACC.gull = { slot: 'mount', def: 0xf7f4ee, draw: (mb, c) => {
+  mb.along(P.cyl(6), C.darkWood, [0, 0, 0], [0, 0.42, 0], 0.07);
+  const y = 0.44;
+  mb.add(P.sphere(8, 5), c, [0, y + 0.13, 0], [0.2, 0.12, 0.11]);
+  for (const s of [1, -1]) mb.add(P.sphere(6, 4), 0x9aa3ad, [-0.04, y + 0.16, 0.09 * s], [0.18, 0.05, 0.05], [0, 0.15 * s, 0]);
+  mb.along(P.cone(4), 0x6a7078, [-0.16, y + 0.14, 0], [-0.32, y + 0.17, 0], 0.06, 0.03);
+  mb.add(sphS(), c, [0.16, y + 0.27, 0], 0.09);
+  mb.along(P.cone(4), C.flame, [0.23, y + 0.27, 0], [0.35, y + 0.25, 0], 0.03);
+  for (const s of [1, -1]) {
+    mb.add(P.octa(), C.black, [0.21, y + 0.31, 0.05 * s], 0.02);
+    mb.along(P.cyl(3), C.fire, [0.02, y, 0.04 * s], [0.02, y + 0.06, 0.04 * s], 0.012);
+  }
+} };
+
 export function resolveColor(def: AccDef['def'], pal: { outfit: number; accent: number; trim: number }): number {
   if (typeof def === 'number') return def;
   return pal[def];
