@@ -178,7 +178,7 @@ export class Menus {
   private frame(title: string, back: () => void, opts: { subtitle?: string; wide?: boolean } = {}): { root: HTMLElement; body: HTMLElement; header: HTMLElement } {
     const body = h('div', 'pf-body');
     const header = h('div', 'pf-header',
-      this.btn('Back', back, { variant: 'ghost', icon: 'wind', cls: 'pf-back' }),
+      this.btn('Back', back, { variant: 'ghost', icon: 'back', cls: 'pf-back' }),
       h('div', 'pf-titles', h('h2', { cls: 'pf-title', text: title }), opts.subtitle ? h('div', { cls: 'pf-subtitle', text: opts.subtitle }) : null),
       this.shellsPill(),
     );
@@ -498,7 +498,7 @@ export class Menus {
       hr.abilities.forEach((a, i) => abil.append(h('div', 'pf-ability', icon(a.icon), h('div', null, h('b', { text: `${a.name} ` }), h('span', { cls: 'pf-muted', text: `(level ${i === 0 ? 3 : 10})` }), h('p', { text: a.desc })))));
       const levels = h('ol', 'pf-levels');
       for (const lv of hr.levels) levels.append(h('li', null, h('b', { text: `Lv ${lv.level}` }), h('span', { text: lv.desc })));
-      detail.replaceChildren(
+      const parts: Child[] = [
         h('div', 'pf-detail-head',
           h('div', 'pf-portrait-box', portrait),
           h('div', null,
@@ -514,7 +514,8 @@ export class Menus {
         hr.skins.length ? h('h4', { cls: 'pf-h4', text: 'Skins' }) : null, hr.skins.length ? skins : null,
         h('h4', { cls: 'pf-h4', text: 'Abilities' }), abil,
         h('h4', { cls: 'pf-h4', text: 'Level Bonuses' }), levels,
-      );
+      ];
+      detail.replaceChildren(...parts.filter((x): x is Node | string => !!x));
     };
     render();
     f.body.classList.add('pf-split');

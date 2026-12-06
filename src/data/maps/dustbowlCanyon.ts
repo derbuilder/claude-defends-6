@@ -6,10 +6,10 @@ export const dustbowlCanyon: MapDef = {
   name: 'Dustbowl Canyon',
   difficulty: 'intermediate',
   theme: 'canyon',
-  desc: 'Red mesas break the sightlines as the trail fords a lazy desert river twice.',
+  desc: 'Red mesas break the sightlines as the trail fords a lazy desert river.',
   trackWidth: 24,
   tracks: [[
-    [-60, 150], [150, 150], [270, 215], [300, 350], [225, 470], [210, 590], [320, 655], [455, 610],
+    [-60, 150], [150, 150], [270, 215], [300, 350], [225, 470], [215, 580], [320, 640], [450, 600],
     [500, 470], [560, 355], [720, 330], [860, 395], [885, 530], [980, 620], [1100, 570], [1105, 420],
     [1025, 300], [1010, 170], [1050, 40], [1070, -60],
   ]],

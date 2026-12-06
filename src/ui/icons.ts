@@ -50,7 +50,7 @@ const bombBody = (cx: number, cy: number, r: number) =>
 const GLYPHS: Record<string, Glyph> = {
   dart: () => rot(45, dartBody),
   darts3: () =>
-    [-28, 0, 28].map((a) => `<g transform="rotate(${a} 16 28) translate(16 28) scale(0.62) translate(-16 -30)">${dartBody}</g>`).join(''),
+    [-30, 0, 30].map((a) => `<g transform="rotate(${a} 16 29) translate(16 29) scale(0.78) translate(-16 -29.5)">${dartBody}</g>`).join(''),
   bomb: (c) => bombBody(14.5, 18.5, 9.5) + ln('M18 8.5 Q21 4 25 5', 1.8, c) + star(26, 5, 4, 3.6, 1.4, 0),
   cluster: () => bombBody(10, 21, 6.5) + bombBody(22, 21, 6.5) + bombBody(16, 11, 6),
   flame: () =>
@@ -206,6 +206,13 @@ const GLYPHS: Record<string, Glyph> = {
   wave: () =>
     `<path d="M2.5 28.5 V20 C6 20 7 13 13 9 C18 5.5 25 6.5 28.5 11 C24 9.5 20 11.5 20 15.5 C20 18.5 23 19.5 25 18 C25 22 22 23.5 19 23 C22 24.5 26 24 29.5 22.5 V28.5 Z"/>` +
     dk('M7 25 C10 23.5 13 24 15 25.5', 1.6),
+  // UI-only glyphs (not part of ICON_IDS)
+  back: () => `<path d="M3 16 L14 5.5 V11.5 H28 V20.5 H14 V26.5 Z"/>`,
+  lock: (c) =>
+    `<path d="M10 14 V10 C10 6 12.5 3.5 16 3.5 C19.5 3.5 22 6 22 10 V14" fill="none" stroke="${OUT}" stroke-width="6.5"/>` +
+    `<path d="M10 14 V10 C10 6 12.5 3.5 16 3.5 C19.5 3.5 22 6 22 10 V14" fill="none" stroke="${c}" stroke-width="3"/>` +
+    `<rect x="5.5" y="13" width="21" height="16.5" rx="3"/><circle cx="16" cy="20" r="2.4" fill="${OUT}" stroke="none"/>` + dk('M16 21 V25', 2.4),
+  check: (c) => ln('M5 17 L12.5 24.5 L27 8', 4, c),
   paw: () =>
     `<path d="M16 15 C21 15 25.5 20 25.5 24 C25.5 27.5 22.5 29 19.5 28 C17.5 27.4 14.5 27.4 12.5 28 C9.5 29 6.5 27.5 6.5 24 C6.5 20 11 15 16 15 Z"/>` +
     `<ellipse cx="5.5" cy="14" rx="3.2" ry="4"/><ellipse cx="11.5" cy="7.5" rx="3.3" ry="4.3"/><ellipse cx="20.5" cy="7.5" rx="3.3" ry="4.3"/><ellipse cx="26.5" cy="14" rx="3.2" ry="4"/>`,

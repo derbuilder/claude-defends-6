@@ -39,3 +39,19 @@ export function strip(line: Vec2[], hw: number | number[]): Vec2[] {
   }
   return left.concat(right.reverse());
 }
+
+/**
+ * Fills the outside of a rounded island corner. (x, y) is the square corner, (dx, dy) (each ±1)
+ * points into the island, r is the rounding radius. Returns a polygon covering the corner
+ * region outside the quarter circle.
+ */
+export function cornerFill(x: number, y: number, dx: number, dy: number, r: number, n = 6): Vec2[] {
+  const out: Vec2[] = [[x - dx * 30, y - dy * 30], [x + dx * r, y - dy * 30]];
+  const cx = x + dx * r, cy = y + dy * r;
+  for (let i = 0; i <= n; i++) {
+    const t = (i / n) * (Math.PI / 2);
+    out.push([Math.round(cx - dx * r * Math.sin(t)), Math.round(cy - dy * r * Math.cos(t))]);
+  }
+  out.push([x - dx * 30, y + dy * r]);
+  return out;
+}

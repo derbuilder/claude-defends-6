@@ -12,22 +12,22 @@ export const MODES: SubMode[] = [
 ];
 
 export const DIFFICULTY_INFO: Record<Difficulty, { name: string; lives: number; priceMul: number; rounds: number; desc: string; color: string }> = {
-  breeze: { name: 'Breeze', lives: 200, priceMul: 0.85, rounds: 40, desc: 'A gentle warm-up. Cheap defenders and plenty of lives.', color: '#3cc8b4' },
-  steady: { name: 'Steady', lives: 150, priceMul: 1.0, rounds: 60, desc: 'The classic challenge. Balanced prices, tougher late rounds.', color: '#4a90e2' },
-  brutal: { name: 'Brutal', lives: 100, priceMul: 1.08, rounds: 80, desc: 'Pricier gear, fewer lives and blimps galore.', color: '#ff8a3d' },
+  breeze: { name: 'Breeze', lives: 200, priceMul: 0.85, rounds: 80, desc: 'A gentle warm-up. Cheap defenders and plenty of lives.', color: '#3cc8b4' },
+  steady: { name: 'Steady', lives: 150, priceMul: 1.0, rounds: 80, desc: 'The classic challenge. Balanced prices, tougher late rounds.', color: '#4a90e2' },
+  brutal: { name: 'Brutal', lives: 100, priceMul: 1.08, rounds: 100, desc: 'Pricier gear, fewer lives and blimps galore.', color: '#ff8a3d' },
   nightmare: { name: 'Nightmare', lives: 1, priceMul: 1.2, rounds: 100, desc: 'One life. One mistake. Only for the bravest otters.', color: '#9b59d0' },
 };
 
 export const MODE_INFO: Record<SubMode, { name: string; desc: string; icon: string }> = {
   standard: { name: 'Standard', desc: 'Play the full round set with every defender and hero available.', icon: 'flag' },
-  purist: { name: 'Purist Run', desc: 'No powers, no continues, no selling for profit. Just you and your build.', icon: 'shield' },
+  purist: { name: 'Purist Run', desc: 'No selling, no continues, no powers, income from pops only, and not a single life may be lost.', icon: 'shield' },
   reverse: { name: 'Reverse Flow', desc: 'Balloons travel the track backwards. Old strategies need rethinking.', icon: 'wave' },
   primaryOnly: { name: 'Primary Only', desc: 'Only Primary defenders may be placed.', icon: 'dart' },
   militaryOnly: { name: 'Military Only', desc: 'Only Military defenders may be placed.', icon: 'cannon' },
   magicOnly: { name: 'Magic Only', desc: 'Only Magic defenders may be placed.', icon: 'orb' },
-  doubleHealth: { name: 'Double Health', desc: 'Every blimp has twice the health.', icon: 'heart' },
+  doubleHealth: { name: 'Double Health', desc: 'Ceramics and every blimp have twice the health.', icon: 'heart' },
   halfCash: { name: 'Half Cash', desc: 'All income is halved. Spend wisely.', icon: 'coin' },
-  endlessRush: { name: 'Endless Rush', desc: 'Rounds start back to back and balloons spawn densely.', icon: 'lightning' },
+  endlessRush: { name: 'Endless Rush', desc: 'Rounds start automatically, each one right as the previous finishes spawning.', icon: 'lightning' },
   sandbox: { name: 'Sandbox', desc: 'Unlimited cash and lives, spawn any balloon. No rewards earned.', icon: 'crate' },
 };
 

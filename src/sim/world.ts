@@ -380,7 +380,7 @@ export class World {
   private cmdPower(c: Extract<Command, { t: 'power' }>) {
     if (this.config.mode === 'purist') { this.err('No powers in Purist Run'); return; }
     switch (c.power) {
-      case 'cashDrop': this.addCash(500, null); break;
+      case 'cashDrop': this.addCash(1000, null); break;
       case 'rapidFire': this.globalRapidTicks = 900; break;
       case 'roadSpikes': for (let t = 0; t < this.tracks.length; t++) this.spawnPile(null, t, this.tracks[t].length * 0.85, 40, 1, 'normal', 3600); break;
       case 'instantDefender': {
