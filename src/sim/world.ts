@@ -783,10 +783,10 @@ export class World {
       const r = this.map.trackWidth; void r;
       const prevX = d.ex, prevY = d.ey;
       if (d.targeting === 'figure8') {
-        d.motionT += 0.012;
+        d.motionT += 0.012 * (d.stats.extra['orbitSpeedMul'] ?? 1);
         d.ex = MAP_W / 2 + 360 * dcos(d.motionT); d.ey = MAP_H / 2 + 200 * dsin(2 * d.motionT);
       } else {
-        d.motionT += 0.015;
+        d.motionT += 0.015 * (d.stats.extra['orbitSpeedMul'] ?? 1);
         d.ex = MAP_W / 2 + 300 * dcos(d.motionT); d.ey = MAP_H / 2 + 220 * dsin(d.motionT);
       }
       d.angle = datan2(d.ey - prevY, d.ex - prevX);
@@ -991,7 +991,7 @@ export class World {
       const dx = b.x - x, dy = b.y - y;
       if (dx * dx + dy * dy <= (radius + b.radius) ** 2) list.push(b);
     });
-    const fake: AttackSpec = { ...src, damage: dmg, dmgType: type, splash: undefined, freeze: type === 'cold' ? src.freeze : undefined, knockback: undefined };
+    const fake: AttackSpec = { ...src, damage: dmg, dmgType: type, splash: undefined, bonus: undefined, knockback: undefined, cashPerPop: src.cashPerPop };
     for (const b of list) { if (hits >= pierce) break; this.hitBalloon(b, fake, owner, projId, camo); hits++; }
     if (this.emitEvents) this.events.push({ e: 'explode', x, y, radius, dmgType: type });
   }

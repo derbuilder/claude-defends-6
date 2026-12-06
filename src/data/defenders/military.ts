@@ -506,7 +506,7 @@ const rotaryGunner: DefenderDef = {
         [{ attack: 'bullets', mul: { rate: 0.85 } }], 'goggles', 0xffa31a),
       up('Hot Barrels', 600, 'Bullets pierce 1 more balloon.', 'pierce',
         [{ attack: 'bullets', add: { pierce: 1 } }], 'gauntlets', 0xff6a20),
-      up('Laser Barrels', 3500, 'Fires lasers: +1 damage, +2 pierce, pops Lead, Black and White.', 'laser',
+      up('Laser Barrels', 2900, 'Fires lasers: +1 damage, +2 pierce, pops Lead, Black and White.', 'laser',
         [{ attack: 'bullets', add: { damage: 1, pierce: 2 }, set: { dmgType: 'energy', visual: 'laser' } }], 'visor', 0xff3a3a),
       up('Plasma Barrels', 9000, 'Fires plasma: +2 damage, +2 pierce.', 'bolt',
         [{ attack: 'bullets', add: { damage: 2, pierce: 2 }, set: { dmgType: 'plasma', visual: 'plasma' } }], 'glow_aura', 0xb04aff),

@@ -54,7 +54,7 @@ export interface StatContext { abilities: AbilityDef[]; camo: boolean; income: n
 
 /** Apply one UpgradeEffect to a working attack list and defender context. */
 export function applyEffect(attacks: AttackSpec[], ctx: StatContext, e: UpgradeEffect): void {
-  const targets = attacks.filter((a) => !e.attack || e.attack === '*' || a.id === e.attack);
+  const targets = attacks.filter((a) => (!e.attack || e.attack === '*') ? a.kind !== 'income' && a.kind !== 'buff' : a.id === e.attack);
   for (const a of targets) {
     const rec = a as unknown as Record<string, number | undefined>;
     if (e.add) for (const k of NUM_KEYS) { const v = e.add[k]; if (v !== undefined) rec[k] = (rec[k] ?? 0) + v; }
@@ -121,7 +121,8 @@ export function resolveStats(
 }
 
 export function defenderEffects(def: DefenderDef, history: [number, number][]): UpgradeEffect[][] {
-  return history.map(([p, t]) => def.paths[p][t - 1].effects);
+  // Apply in tier order (stable by purchase order) so a late low-tier crosspath never overwrites a higher tier's nested values.
+  return history.map((h, i) => [h, i] as const).sort((x, y) => x[0][1] - y[0][1] || x[1] - y[1]).map(([[p, t]]) => def.paths[p][t - 1].effects);
 }
 
 // --- Heroes -----------------------------------------------------------------

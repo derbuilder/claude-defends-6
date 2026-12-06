@@ -73,7 +73,7 @@ const pinFlinger: DefenderDef = {
     [
       up('Long Arm', 90, '+30 range.', 'range',
         [{ rangeAdd: 30 }, { attack: 'main', add: { lifetime: 3 } }], 'shoulder_pads', 0x2f7fd8),
-      up('Hawkeye Goggles', 130, '+15 range and can see Camo balloons.', 'eye',
+      up('Hawkeye Goggles', 160, '+15 range and can see Camo balloons.', 'eye',
         [{ rangeAdd: 15, camo: true }, { attack: 'main', add: { lifetime: 1 } }], 'goggles', 0x3ad1c8),
       up('Crossbow Kit', 600, 'Swaps to a crossbow: +2 damage, +1 pierce, much faster bolts.', 'crosshair',
         [{ attack: 'main', add: { damage: 2, pierce: 1, speed: 8 }, set: { visual: 'bolt' } }], 'weapon_bow', 0x8b5a2b),
@@ -437,7 +437,7 @@ const gooSprayer: DefenderDef = {
     [
       up('Sticky Reach', 100, '+25 range.', 'range',
         [{ rangeAdd: 25 }, { attack: 'goo', add: { lifetime: 3 } }], 'visor', 0xb6ff3a),
-      up('Super Bond', 300, 'Stronger, longer slow (60% slower for 5s).', 'magnet',
+      up('Tar Bond', 300, 'Stronger, longer slow (60% slower for 5s).', 'magnet',
         [{ attack: 'goo', set: { slow: { factor: 0.4, ticks: 300 } } }], 'gauntlets', 0x6b8e23),
       up('Blimp Glue', 2500, 'Goo now slows blimps, +1 impact damage, +3 vs blimps.', 'shield',
         [{ attack: 'goo', add: { damage: 1 }, set: { affectsBlimps: true, slow: { factor: 0.6, ticks: 240, affectsBlimps: true }, bonus: { blimp: 3 } } }], 'weapon_launcher', 0x9cff3a),
