@@ -77,10 +77,10 @@ body.menu-mode .hud { display: none; }
 .hud-up.blocked { background: #bdb7b0; filter: grayscale(0.7); cursor: not-allowed; }
 .hud-up-ico { display: flex; }
 .hud-up-name { font-weight: 900; font-size: 0.78em; text-align: center; line-height: 1.1; }
-.hud-up-desc { font-size: 0.64em; text-align: center; line-height: 1.15; opacity: 0.85; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
+.hud-up-desc { font-size: 0.64em; text-align: center; line-height: 1.15; opacity: 0.85; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; }
 .hud-up-price { font-weight: 900; font-size: 0.9em; margin-top: auto; }
 .hud-up-lock { font-size: 0.66em; font-weight: 800; color: #5a1010; }
-.hud-up .hud-key { top: auto; bottom: 0.2em; left: auto; right: 0.25em; }
+.hud-up .hud-key { top: 0.2em; bottom: auto; left: auto; right: 0.25em; }
 .hud-owned { display: flex; flex-wrap: wrap; gap: 0.1em; justify-content: center; }
 .hud-owned span { background: var(--ink); border-radius: 0.3em; display: inline-flex; padding: 0.05em; }
 .hud-abilities { display: flex; gap: 0.3em; flex-wrap: wrap; }

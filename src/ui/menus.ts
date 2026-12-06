@@ -147,11 +147,18 @@ export class Menus {
       this.deps.sfx('hover');
     }
   };
-  private clickable<T extends HTMLElement>(el: T, fn: () => void, disabled = false): T {
+  /** disabled may be a reason string; clicking a disabled control explains why instead of only beeping. */
+  private clickable<T extends HTMLElement>(el: T, fn: () => void, disabled: boolean | string = false): T {
     el.addEventListener('mouseenter', this.hover);
     el.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (disabled || el.classList.contains('is-disabled')) { this.deps.sfx('error'); return; }
+      if (disabled || el.classList.contains('is-disabled')) {
+        this.deps.sfx('error');
+        const txt = el.textContent ?? '';
+        const reason = typeof disabled === 'string' ? disabled : el.dataset.reason || (/shell/i.test(txt) || /\d/.test(txt) ? 'Not enough Shells' : '');
+        if (reason) this.toast(reason);
+        return;
+      }
       this.deps.sfx('click');
       fn();
     });
@@ -697,7 +704,7 @@ export class Menus {
           if (stt === 'unaffordable') return this.toast('Not enough Shells');
           const next = buySkill(cur, n.id);
           if (next) { this.commit(next); this.deps.sfx('upgrade'); render(); this.refreshShells(f.root); }
-        }, st === 'locked' || st === 'unaffordable'));
+        }, st === 'locked' ? 'Unlock the connected skills first' : st === 'unaffordable' ? 'Not enough Shells' : false));
       }
       tree.replaceChildren(svg, grid);
       // bonus summary

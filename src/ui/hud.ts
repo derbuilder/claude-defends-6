@@ -343,6 +343,10 @@ export class Hud {
   }
   bark(text: string, x: number, y: number) {
     this.barkEl.textContent = text;
+    // keep the bubble inside the play area (it is centred on x and drawn above y)
+    const W = this.overlay.clientWidth || window.innerWidth, H = this.overlay.clientHeight || window.innerHeight;
+    const half = Math.min(W / 2 - 8, Math.max(80, text.length * 4.2));
+    x = Math.max(half + 8, Math.min(W - half - 8, x)); y = Math.max(70, Math.min(H - 10, y));
     this.barkEl.style.left = `${x}px`; this.barkEl.style.top = `${y}px`;
     this.barkEl.classList.remove('show'); void this.barkEl.offsetWidth; this.barkEl.classList.add('show');
   }
