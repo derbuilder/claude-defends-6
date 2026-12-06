@@ -53,6 +53,7 @@ npm run balance              # every map × difficulty × 5 strategies → repor
 npm run audit:track          # balloons stay on the track at 1× and 3× → reports/track/
 npm run audit:placement      # placement sweep + audit images → reports/placement/
 npm run playtest             # headless Chrome play-test (clicks the real UI, perf, layout) → reports/playtest/
+node scripts/showcase.mjs    # showcase screenshots of every map → reports/showcase/
 ```
 
 ## Project layout

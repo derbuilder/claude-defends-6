@@ -98,7 +98,7 @@ export class Hud {
     this.overlay = el('div', 'hud-overlay');
     this.toastEl = el('div', 'hud-toast');
     this.barkEl = el('div', 'hud-bark');
-    this.debugEl = el('div', 'hud-debug');
+    this.debugEl = el('div', 'hud-debug'); this.debugEl.style.display = 'none';
     for (let i = 0; i < 24; i++) { const f = el('div', 'hud-float'); this.overlay.append(f); this.floats.push(f); }
     this.overlay.append(this.toastEl, this.barkEl, this.debugEl);
     this.root.append(this.top, this.side, this.overlay);
