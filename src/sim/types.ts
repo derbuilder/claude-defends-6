@@ -399,7 +399,7 @@ export type Command =
   | { t: 'removeObstacle'; obstacle: string }
   | { t: 'power'; power: 'cashDrop' | 'rapidFire' | 'roadSpikes' | 'instantDefender'; x?: number; y?: number; def?: string }
   | { t: 'collect'; crate: number }
-  | { t: 'spawn'; type: BalloonType; mods: BalloonMods; track?: number } // sandbox only
+  | { t: 'spawn'; type: BalloonType; mods: BalloonMods; track?: number; count?: number } // sandbox only
   | { t: 'sandboxCash'; amount: number } // sandbox only
   | { t: 'continue' }; // revive after defeat (lives reset)
 

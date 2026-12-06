@@ -285,7 +285,15 @@ export class World {
       case 'collect': {
         if (c.crate < 0) { const d = this.defenderById(-c.crate); if (d && d.bank > 0) { const v = d.bank; d.bank = 0; this.addCash(v, d); } return; }
         const i = this.crates.findIndex((k) => k.id === c.crate); if (i >= 0) this.collectCrate(i); return; }
-      case 'spawn': if (this.config.mode === 'sandbox') this.spawnBalloon(c.type, c.mods, c.track ?? 0, 0, -1, c.type); return;
+      case 'spawn': {
+        if (this.config.mode !== 'sandbox') return;
+        const n = Math.max(1, Math.min(200, Math.floor(c.count ?? 1)));
+        const tr = Math.max(0, Math.min(this.tracks.length - 1, c.track ?? 0));
+        for (let i = 0; i < n; i++) this.spawnQueue.push({ tick: this.tick + 1 + i * 10, e: { tick: 0, type: c.type, camo: !!c.mods.camo, regrow: !!c.mods.regrow, fortified: !!c.mods.fortified, track: tr }, round: Math.max(1, this.round) });
+        this.spawnQueue.sort((x, y) => x.tick - y.tick);
+        this.spawning = true;
+        return;
+      }
       case 'sandboxCash': return;
       case 'continue': return this.cmdContinue();
     }

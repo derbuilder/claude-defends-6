@@ -120,3 +120,12 @@ body.menu-mode .hud { display: none; }
 .hud-boss-bar s { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(27,20,32,0.85); }
 .hud-boss.shielded .hud-boss-fill { background: linear-gradient(90deg, #4ac8ff, #b8f4ff); }
 .hud-boss.shielded { box-shadow: 0 0 0.6em #7af0ff; }
+
+/* Sandbox spawn tools */
+.hud-sandbox { margin-top: 0.7em; padding: 0.55em; border: 2px dashed rgba(27,20,32,0.35); border-radius: 0.8em; background: var(--panel2); display: flex; flex-direction: column; gap: 0.4em; }
+.hud-sandbox-h { font-weight: 900; font-size: 0.9em; }
+.hud-sb-sel { font: inherit; font-weight: 700; padding: 0.25em 0.4em; border: 2px solid var(--ink); border-radius: 0.5em; background: #fff; }
+.hud-sb-row { display: flex; gap: 0.35em; flex-wrap: wrap; }
+.hud-sb-row:empty { display: none; }
+.hud-sb-tog, .hud-sb-go { flex: 1; font-size: 0.8em; padding: 0.3em 0.4em; }
+.hud-sb-tog.on { background: #46c46e; color: #fff; }

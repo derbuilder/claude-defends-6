@@ -104,6 +104,7 @@ export class Hud {
     this.shop.append(tabs, el('div', 'hud-tabname'), this.grid);
     this.panel = el('div', 'hud-panel');
     this.panel.style.display = 'none';
+    if (world.config.mode === 'sandbox') this.shop.append(this.sandboxTools());
     this.side.append(this.shop, this.panel);
     // overlay over canvas (non-blocking)
     this.overlay = el('div', 'hud-overlay');
@@ -118,6 +119,40 @@ export class Hud {
   }
 
   destroy() { this.root.remove(); }
+
+  /** Sandbox: spawn any balloon (type, modifiers, count, track). */
+  private sandboxTools(): HTMLElement {
+    const box = el('div', 'hud-sandbox');
+    box.dataset.testid = 'sandbox-tools';
+    const title = el('div', 'hud-sandbox-h', 'Sandbox: spawn balloons');
+    const sel = document.createElement('select'); sel.className = 'hud-sb-sel'; sel.dataset.testid = 'sandbox-type';
+    for (const t of BALLOON_TYPES) { const o = document.createElement('option'); o.value = t; o.textContent = BALLOONS[t].name; sel.append(o); }
+    const mods: Record<'camo' | 'regrow' | 'fortified', boolean> = { camo: false, regrow: false, fortified: false };
+    const modRow = el('div', 'hud-sb-row');
+    for (const m of ['camo', 'regrow', 'fortified'] as const) {
+      const b = el('button', 'hud-btn hud-sb-tog', m[0].toUpperCase() + m.slice(1)) as HTMLButtonElement;
+      b.onclick = () => { mods[m] = !mods[m]; b.classList.toggle('on', mods[m]); };
+      modRow.append(b);
+    }
+    let track = 0;
+    const trackRow = el('div', 'hud-sb-row');
+    if (this.world.tracks.length > 1) {
+      for (let i = 0; i < this.world.tracks.length; i++) {
+        const b = el('button', 'hud-btn hud-sb-tog' + (i === 0 ? ' on' : ''), 'Track ' + (i + 1)) as HTMLButtonElement;
+        b.onclick = () => { track = i; trackRow.querySelectorAll('button').forEach((x, k) => x.classList.toggle('on', k === i)); };
+        trackRow.append(b);
+      }
+    }
+    const spawnRow = el('div', 'hud-sb-row');
+    for (const n of [1, 10, 50]) {
+      const b = el('button', 'hud-btn hud-sb-go', `Spawn ${n}`) as HTMLButtonElement;
+      b.dataset.testid = 'sandbox-spawn-' + n;
+      b.onclick = () => this.world.issue({ t: 'spawn', type: sel.value as never, mods: { ...mods }, track, count: n });
+      spawnRow.append(b);
+    }
+    box.append(title, sel, modRow, trackRow, spawnRow);
+    return box;
+  }
 
   private renderShop() {
     for (const t of this.tabs) setCls(t, 'active', t.dataset.cat === this.tab);
