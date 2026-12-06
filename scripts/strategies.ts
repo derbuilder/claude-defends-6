@@ -56,9 +56,10 @@ function losBlocked(los: MapGeo['los'], x0: number, y0: number, x1: number, y1: 
 }
 
 /** Candidates sorted by track coverage (number of in-map track samples within range, LOS-aware). */
-export function coverageCandidates(world: World, fp: Footprint, radius: number, range: number, needsLOS: boolean, track = -1): Cand[] {
+export function coverageCandidates(world: World, fp: Footprint, radius: number, range: number, needsLOS: boolean, track = -1, ew = 0): Cand[] {
   const r = range >= 9000 ? INF_COVER_RANGE : Math.round(range / 5) * 5;
-  const key = `${world.map.id}|${world.config.mode === 'reverse' ? 'r' : 'f'}|${fp}|${radius}|${r}|${needsLOS ? 1 : 0}|${track}`;
+  // ew > 0: weight track samples toward the exit so the defence reaches the end of the track (Nightmare specialists)
+  const key = `${world.map.id}|${world.config.mode === 'reverse' ? 'r' : 'f'}|${fp}|${radius}|${r}|${needsLOS ? 1 : 0}|${track}|${ew}`;
   let c = candCache.get(key);
   if (c) return c;
   const g = geo(world);
@@ -71,7 +72,7 @@ export function coverageCandidates(world: World, fp: Footprint, radius: number, 
       const dx = q.x - p.x, dy = q.y - p.y;
       if (dx * dx + dy * dy > r2) continue;
       if (needsLOS && g.los.length && losBlocked(g.los, p.x, p.y, q.x, q.y)) continue;
-      s++;
+      s += ew ? 1 + ew * (q.dist / world.tracks[q.track].length) : 1;
     }
     c.push({ x: p.x, y: p.y, score: s });
   }
@@ -132,7 +133,7 @@ export function heroPlaceSpec(h: HeroDef): PlaceSpec {
 }
 
 /** Find a valid spot right now. */
-export function findSpot(world: World, spec: PlaceSpec, mode: SpotMode, forceTrack = -1): { x: number; y: number } | null {
+export function findSpot(world: World, spec: PlaceSpec, mode: SpotMode, forceTrack = -1, ew = 0): { x: number; y: number } | null {
   if (mode === 'buff') {
     // maximise value of own attacking defenders within buff range
     const list = coverageCandidates(world, spec.fp, spec.radius, 120, false);
@@ -168,7 +169,7 @@ export function findSpot(world: World, spec: PlaceSpec, mode: SpotMode, forceTra
     }
     track = 0; for (let i = 1; i < cov.length; i++) if (cov[i] < cov[track]) track = i;
   }
-  const list = coverageCandidates(world, spec.fp, spec.radius, spec.range, spec.needsLOS, track);
+  const list = coverageCandidates(world, spec.fp, spec.radius, spec.range, spec.needsLOS, track, ew);
   if (mode === 'low') {
     for (let i = list.length - 1; i >= 0; i--) { const p = list[i]; if (world.placementError(spec.fp, spec.radius, p.x, p.y) === null) return p; }
     return null;
@@ -212,6 +213,10 @@ export interface PlanDef {
   /** Emergency block inserted (at most once per round, up to maxFillers) after a round in which lives were lost. Tags get a unique suffix. */
   filler?: (round: number, n: number) => Step[];
   maxFillers?: number;
+  /** Nightmare specialists: weight placement toward the exit (one-life games only) from round exitFrom on. */
+  exitWeight?: number; exitFrom?: number;
+  /** Only run on these difficulties in the balance matrix (default: all). */
+  difficulties?: string[];
 }
 
 const PLANS: Record<string, PlanDef> = {
@@ -315,7 +320,36 @@ const PLANS: Record<string, PlanDef> = {
   },
 };
 
+// ---------------------------------------------------------------------------
+// Nightmare (1 life) specialists — extra build orders used only on Nightmare in the balance matrix. One leftover layer
+// is fatal there, so these adapt: a sturdier opener, a Powder Keg for lead before r28, and (Fortress) placement that
+// leans toward the exit so the last stretch of track is defended.
+{
+  const mc = PLANS.magicCore.plan;
+  const from = (tag: string) => mc.slice(mc.findIndex((x) => x.k === 'place' && x.tag === tag));
+  PLANS.nmFortress = {
+    name: 'nmFortress', heroId: 'seraphine', difficulties: ['nightmare'], exitWeight: 1, exitFrom: 15,
+    desc: 'Nightmare specialist: Glaive/Pin/Wheel + Rotary Gunner opener, Powder Keg (lead), then the Magic Core build (Ronins, Arcanist, Prism Titan, Alchemists); from round 15 new defenders are placed to cover the track toward the exit.',
+    plan: [
+      P('pinFlinger', 'p1'), P('glaiveRanger', 'g1'), P('spikeWheel', 'w1'), U('g1', 1, 2), U('g1', 0, 2), U('p1', 2, 2),
+      P('rotaryGunner', 'rg', { target: 'first' }), U('rg', 0, 1), U('rg', 1, 1), H(), U('rg', 0, 2), U('rg', 1, 2),
+      P('powderKeg', 'k1'), U('k1', 0, 2), U('k1', 2, 2),
+      ...from('r1').filter((x) => x.k !== 'hero'),
+    ],
+    loop: PLANS.magicCore.loop,
+  };
+  const ai = mc.findIndex((x) => x.k === 'up' && x.tag === 'a1' && x.path === 2 && x.to === 2);
+  PLANS.nmRotary = {
+    name: 'nmRotary', heroId: 'seraphine', difficulties: ['nightmare'],
+    desc: 'Nightmare specialist: the Magic Core build plus a Rotary Gunner (2-2-0, target first) right after the first Arcanist — extra fast single-target fire for leftover layers on two-track maps.',
+    plan: [...mc.slice(0, ai + 1), P('rotaryGunner', 'rgN', { target: 'first' }), U('rgN', 0, 2), U('rgN', 1, 2), ...mc.slice(ai + 1)],
+    loop: PLANS.magicCore.loop,
+  };
+}
+
 export const STRATEGY_NAMES = Object.keys(PLANS);
+/** Strategies that run on a difficulty in the balance matrix (specialists declare their difficulties). */
+export function strategiesFor(difficulty: string): string[] { return STRATEGY_NAMES.filter((n) => !PLANS[n].difficulties || PLANS[n].difficulties!.includes(difficulty)); }
 /** Register / override a plan at runtime (experiments, tuning tools). */
 export function registerPlan(pd: PlanDef) { PLANS[pd.name] = pd; }
 export const DSL = { P, U, H, W, NM };
@@ -435,6 +469,9 @@ class PlanRunner implements Strategy {
     return true;
   }
 
+  /** Exit weighting for placements (plan option; only in one-life games, from plan.exitFrom on). */
+  private exitWeight(world: World): number { const w = this.pd.exitWeight ?? 0; return w && world.startLivesValue <= 1 && world.round >= (this.pd.exitFrom ?? 0) ? w : 0; }
+
   progress() { return `${this.idx}/${this.steps.length} loop${this.loopN}`; }
 
   private def(world: World, tag: string): Defender | undefined {
@@ -509,7 +546,7 @@ class PlanRunner implements Strategy {
         if (!h || world.heroPlaced) { this.idx++; continue; }
         const price = world.heroPrice();
         if (cash < price && !sandbox) { if (this.stalled(world, price, cash)) continue; break; }
-        const spot = findSpot(world, heroPlaceSpec(h), s.spot ?? 'cover');
+        const spot = findSpot(world, heroPlaceSpec(h), s.spot ?? 'cover', -1, this.exitWeight(world));
         if (!spot) { this.idx++; continue; }
         issue({ t: 'placeHero', x: spot.x, y: spot.y });
         this.heroPending = { x: spot.x, y: spot.y, tries: 0 };
@@ -523,7 +560,7 @@ class PlanRunner implements Strategy {
         if (!def || !world.canUseDefender(defId)) { this.missing.add(s.tag); this.idx++; continue; }
         const price = world.defPrice(defId);
         if (cash < price && !sandbox) { if (this.stalled(world, price, cash)) continue; break; }
-        let spot = findSpot(world, defPlaceSpec(def), s.spot ?? 'cover', s.track ?? -1);
+        let spot = findSpot(world, defPlaceSpec(def), s.spot ?? 'cover', s.track ?? -1, this.exitWeight(world));
         if (!spot && s.alt && world.data.defenders[s.alt]) {
           const altDef = world.data.defenders[s.alt];
           if (cash >= world.defPrice(s.alt) || sandbox) { const sp2 = findSpot(world, defPlaceSpec(altDef), s.spot ?? 'cover'); if (sp2) { spot = sp2; defId = s.alt; } }

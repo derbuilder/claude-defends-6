@@ -11,7 +11,7 @@ import { DIFFICULTIES, popIncomeMilli, roundBonus } from '../src/sim/economy';
 import { BALLOONS, rbeOf } from '../src/sim/balloons';
 import { AUTHORED, roundRbe, roundDef } from '../src/sim/rounds';
 import { runGame, type GameReport } from './headless-sim';
-import { STRATEGY_NAMES, TIER2_COMBOS } from './strategies';
+import { STRATEGY_NAMES, TIER2_COMBOS, strategiesFor } from './strategies';
 import { DATA, MAP_IDS, DEFENDER_IDS } from './registry';
 
 const SELF = fileURLToPath(import.meta.url);
@@ -121,7 +121,7 @@ async function main() {
   const jobs: Job[] = [];
   let id = 0;
   // tier2 jobs first-ish are short; interleave long games first for better packing
-  for (const d of ['nightmare', 'brutal', 'steady', 'breeze'] as Difficulty[]) if (diffs.includes(d)) for (const m of maps) for (const s of strats) jobs.push({ id: id++, kind: 'game', map: m, difficulty: d, strategy: s, seed });
+  for (const d of ['nightmare', 'brutal', 'steady', 'breeze'] as Difficulty[]) if (diffs.includes(d)) for (const m of maps) for (const s of strats) if (strategiesFor(d).includes(s)) jobs.push({ id: id++, kind: 'game', map: m, difficulty: d, strategy: s, seed });
   if (tier2) for (const def of DEFENDER_IDS) for (const c of TIER2_COMBOS) jobs.push({ id: id++, kind: 'tier2', defId: def, combo: c.join('-'), map: 'picnic-park', seed });
   console.log(`balance: ${jobs.length} jobs on ${workers} workers`);
   const results = await runPool(jobs, workers, (j, r, done) => {
@@ -237,7 +237,7 @@ function buildReport(jobs: Job[], results: Map<number, JobResult>, ctx: Ctx) {
 
   // ---- per round survivors
   L.push('## Survivors per round', '');
-  L.push(`One character per round (1..last round): number of strategies (of ${ctx.strats.length}) alive at the end of that round; \`.\` = none.`, '');
+  L.push(`One character per round (1..last round): number of strategies alive (5 core builds; 7 on Nightmare incl. the two specialists) at the end of that round; \`.\` = none.`, '');
   for (const d of ctx.diffs) {
     L.push(`### ${DIFFICULTIES[d].name} (last round ${DIFFICULTIES[d].lastRound})`, '', '```');
     L.push('round            ' + Array.from({ length: DIFFICULTIES[d].lastRound }, (_, i) => ((i + 1) % 10 === 0 ? String(((i + 1) / 10) % 10) : ' ')).join(''));
@@ -341,8 +341,9 @@ function buildReport(jobs: Job[], results: Map<number, JobResult>, ctx: Ctx) {
   for (const r of stratRows) L.push(`| ${r.s} | ${r.wins}/${r.n} | ${r.med} |`);
   L.push('');
   for (const d of ctx.diffs) {
-    const reach = ctx.maps.flatMap((m) => ctx.strats.map((s) => rep(m, d, s)?.roundsReached ?? 0));
-    const wins = ctx.maps.flatMap((m) => ctx.strats.map((s) => rep(m, d, s)?.won)).filter(Boolean).length;
+    const played = ctx.maps.flatMap((m) => ctx.strats.map((s) => rep(m, d, s)).filter((x): x is Slim => !!x));
+    const reach = played.map((x) => x.roundsReached);
+    const wins = played.filter((x) => x.won).length;
     recs.push(`${DIFFICULTIES[d].name}: ${wins}/${reach.length} runs won; median round reached ${median(reach)}.`);
   }
   for (const h of hardRounds) recs.push(`${DIFFICULTIES[h.diff].name} / ${h.map}: nobody survives round ${h.round} (${roundComp(h.round)}; RBE ${fmt(h.rbe)}); median leak ${fmt(h.leakedMed)} RBE (${h.rbe ? ((100 * h.leakedMed) / h.rbe).toFixed(0) : '-'}% of the round) with median ${fmt(h.cashMed)} cash unspent.`);

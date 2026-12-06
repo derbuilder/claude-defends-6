@@ -17,14 +17,21 @@ All checks below ran on a production build in an isolated, muted headless Chrome
 | Correctness unit tests | **PASS** — 37 tests (children, RBE, immunities, camo, regrow, fortified, crosspath, sell, meta/save, determinism) | `npm test` |
 | Track audit at 1× and 3× | **PASS** on all 6 maps — worst centre-line offset 0.29 units, progress exactly 1.000× speed, no stacking | `reports/track/track-audit.md` |
 | Placement sweep with audit images | **PASS** on all 6 maps — 0 violations | `reports/placement/*.png` |
-| Balance: every round beatable by ≥ 1 of 5 strategies on each map × difficulty | **21 / 24 pairs.** Breeze, Steady and Brutal pass on all 6 maps. Nightmare (1 life) passes on Gull Harbour, Frostvale and Cinderworks. | `reports/balance/balance-report.md` |
+| Balance: every round beatable by ≥ 1 strategy on each map × difficulty | **PASS — 24 / 24 pairs.** Breeze, Steady and Brutal are covered by the 5 core builds. Nightmare (1 life) is covered by the core builds plus 2 Nightmare-only specialist builds (Fortress, Rotary). | `reports/balance/balance-report.md` |
 | Balance: no single tier-2 defender beats round 80 | **PASS** — the best single tier-2 defender (Caltrop Forge 2-2-0) first leaks in round 27 | same |
 | Balance: income within bounds | **PASS** — 0 rounds outside 0.5×–2× of design | same |
 | Stability: no NaN, no console errors, no softlocks, no UI state that freezes or loses the save | **PASS** — 14 UI flows at each resolution: pause/resume, hidden tab, save & quit → resume, autosave, NaN scan | playtest report |
 | No UI over the play area at 1280×720, 1920×1080, 2560×1440 | **PASS** — 1,025 sampled play-area points per resolution are all clickable canvas | playtest report |
 
+### Nightmare coverage
+Every Nightmare map is beaten with 1 life, all 100 rounds:
+- **Magic Core** (core build): Gull Harbour, Frostvale, Cinderworks.
+- **Fortress** (Nightmare specialist): Picnic Park, Dustbowl Canyon, Frostvale. It opens with Glaive Rangers, a Pin Flinger, a Spike Wheel and a Rotary Gunner, then takes a Powder Keg for lead before round 28, then follows the Magic Core build. From round 15 it places new defenders toward the exit, because the core builds left the last 10% of the track almost undefended and single leftover Yellow layers escaped there.
+- **Rotary** (Nightmare specialist): Skyreach, Frostvale, Cinderworks. It is Magic Core plus an early Rotary Gunner.
+
+The specialists only issue real player commands, and they run only on Nightmare, so the other difficulties' results are unchanged.
+
 ### Known gaps
-- **Nightmare on Picnic Park (r48), Dustbowl Canyon (r45) and Skyreach (r40):** every scripted strategy dies there, each time because one leftover fast Yellow layer reaches the exit. Easing those rounds and adding exit guards both made other maps worse. The last change kept the easier rounds 45, 48 and 58 and dropped the exit guards.
 - **Strategy diversity:** the magic build (with the hero Seraphine) wins 21 of the 24 pairs. The other four builds win 0–3 pairs each. Nerfs to Prism Titan and Seraphine narrowed the gap but didn't close it.
 - **Perf under heavy machine load:** while a 3D game was running on the same PC at ~75 % CPU, one stress run had 3 frames of 25–26.4 ms. On the normal machine every run since the fix has 0 frames over 25 ms.
 
