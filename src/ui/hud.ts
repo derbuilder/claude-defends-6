@@ -2,7 +2,7 @@
 import type { World, Defender, Balloon } from '../sim/world';
 import type { DefenderCategory, DefenderDef, HeroDef } from '../sim/types';
 import { iconSvg } from './icons';
-import { DIFFICULTIES } from '../sim/economy';
+import { DIFFICULTIES, MODES } from '../sim/economy';
 import { heroXpFor, HERO_MAX_LEVEL } from '../sim/defenders';
 import { BALLOONS, BALLOON_TYPES, rbeOf } from '../sim/balloons';
 import type { PowerId } from '../meta/save';
@@ -91,8 +91,11 @@ export class Hud {
     this.side = el('div', 'hud-side');
     this.shop = el('div', 'hud-shop');
     const tabs = el('div', 'hud-tabs');
+    const only = MODES[world.config.mode].category; // Primary/Military/Magic Only: show just that tab (+ hero)
+    if (only) this.tab = only;
     for (const c of CATS) {
       if (c.id === 'hero' && !hero) continue;
+      if (only && c.id !== 'hero' && c.id !== only) continue;
       const t = el('button', 'hud-tab', iconSvg(c.icon, '#fff', 20)); t.title = c.name; t.style.setProperty('--cat', c.color); t.dataset.cat = c.id; t.dataset.testid = 'tab-' + c.id;
       t.onclick = () => { this.tab = c.id; this.renderShop(); };
       tabs.append(t); this.tabs.push(t);
@@ -313,6 +316,14 @@ export class Hud {
     f.textContent = text; f.style.left = `${x}px`; f.style.top = `${y}px`; f.style.color = color;
     f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
   }
+
+  /** Settings → Show FPS: small counter in the corner of the play area (null hides it). */
+  setFps(text: string | null) {
+    if (!this.fpsEl) { if (text === null) return; this.fpsEl = el('div', 'hud-fps'); this.overlay.append(this.fpsEl); }
+    this.fpsEl.style.display = text === null ? 'none' : '';
+    if (text !== null) this.fpsEl.textContent = text;
+  }
+  private fpsEl: HTMLElement | null = null;
 
   updateDebug(info: Record<string, string | number>) {
     this.debugEl.style.display = this.debug ? '' : 'none';

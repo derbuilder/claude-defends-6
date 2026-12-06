@@ -163,6 +163,7 @@ export class Game {
     this.opts.renderer.render();
     const t2 = performance.now();
     this.profiler.record(t2 - t0, t1 - t0, t2 - t1, steps, this.world.balloons.length, this.world.projectiles.length);
+    if (this.opts.settings.showFps && Math.floor(this.time * 2) !== Math.floor((this.time - dt) * 2)) this.hud.setFps(`${(1000 / Math.max(1, this.profiler.avg())).toFixed(0)} FPS`);
     if (this.hud.debug && (Math.floor(this.time * 4) !== Math.floor((this.time - dt) * 4))) {
       const r = this.opts.renderer.gl.info.render;
       this.hud.updateDebug({ fps: (1000 / Math.max(1, this.profiler.avg())).toFixed(0), 'frame ms (avg/max)': `${this.profiler.avg().toFixed(1)} / ${this.profiler.maxFrame.toFixed(1)}`, 'sim ms': this.profiler.avgSim().toFixed(2), 'render ms': this.profiler.avgRender().toFixed(2), balloons: this.world.balloons.length, projectiles: this.world.projectiles.length, defenders: this.world.defenders.length, 'draw calls': r.calls, triangles: r.triangles, tick: this.world.tick, hash: this.world.hash() });
@@ -402,7 +403,7 @@ export class Game {
     if (document.body.classList.contains('menu-open')) return;
     this.opts.audio.unlock();
     const k = e.key;
-    if (k === 'F3' || k === '`') { this.hud.debug = !this.hud.debug; e.preventDefault(); return; }
+    if (k === 'F3' || k === '`') { this.hud.debug = !this.hud.debug; if (!this.hud.debug) this.hud.updateDebug({}); e.preventDefault(); return; }
     if (this.paused) return;
     if (k === 'Escape') {
       if (this.placing || this.spotMode) { this.cancel(); return; }

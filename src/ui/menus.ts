@@ -186,7 +186,7 @@ export class Menus {
     return { root: h('div', 'pf-screen', panel), body, header };
   }
   private refreshShells(scope: HTMLElement): void {
-    scope.querySelectorAll('.pf-shells span').forEach((s) => (s.textContent = fmt(this.save.shells)));
+    scope.querySelectorAll('.pf-shells > span:last-child').forEach((s) => (s.textContent = fmt(this.save.shells)));
   }
 
   private balloonsBg(): HTMLElement {
