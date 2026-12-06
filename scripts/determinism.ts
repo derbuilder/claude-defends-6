@@ -1,5 +1,5 @@
 // Determinism check: the same game run twice, and the recorded InputLog replayed into a fresh World, must end identically.
-// Usage: npx tsx scripts/determinism.ts [--map picnic-park] [--difficulty brutal] [--strategy balanced] [--seed 1] [--rounds 100]
+// Usage: npx tsx scripts/determinism.ts [--map picnic-park] [--difficulty brutal] [--strategy magicCore] [--seed 1] [--rounds 100]
 // Writes reports/determinism/log-picnic-brutal.json (InputLog) and reports/determinism/expected.json (final summary).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -56,7 +56,7 @@ function arg(name: string) { const i = process.argv.indexOf('--' + name); return
 function main() {
   const map = arg('map') ?? 'picnic-park';
   const difficulty = (arg('difficulty') ?? 'brutal') as Difficulty;
-  const strategy = arg('strategy') ?? 'balanced';
+  const strategy = arg('strategy') ?? 'magicCore'; // wins all 100 Brutal rounds → full-length replay
   const seed = Number(arg('seed') ?? 1);
   const rounds = arg('rounds') ? Number(arg('rounds')) : 100;
   const r = checkDeterminism({ map, difficulty, strategy, seed, rounds });

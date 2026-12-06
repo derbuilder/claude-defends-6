@@ -117,7 +117,7 @@ export class World {
     this.tracks = map.tracks.map((t) => new Track(reverse ? t.slice().reverse() : t));
     this.rng = new Rng(config.seed);
     this.fxRng = new Rng(config.seed ^ 0x5bd1e995);
-    this.cash = startCash(config.mode, config.bonuses);
+    this.cash = startCash(config.mode, config.bonuses, config.mapId);
     this.startLivesValue = config.mode === 'sandbox' ? 999999 : startLives(config.difficulty, config.bonuses);
     this.lives = this.startLivesValue;
     this.lastRound = DIFFICULTIES[config.difficulty].lastRound;
@@ -444,7 +444,7 @@ export class World {
   private endRound() {
     this.roundActive = false;
     const r = this.round;
-    const bonus = roundBonus(r, this.config.mode);
+    const bonus = roundBonus(r, this.config.mode, this.config.mapId);
     this.addCash(bonus, null);
     // income towers → crates
     if (this.config.mode !== 'purist') {
@@ -639,7 +639,7 @@ export class World {
   }
 
   private addPopCash(owner: Defender | null) {
-    this.cashMilli += popIncomeMilli(this.round, this.config.mode);
+    this.cashMilli += popIncomeMilli(this.round, this.config.mode, this.config.mapId);
     if (this.cashMilli >= 1000) {
       const whole = Math.floor(this.cashMilli / 1000);
       this.cashMilli -= whole * 1000;

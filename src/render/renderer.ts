@@ -162,3 +162,17 @@ export function outlineGeometry(g: THREE.BufferGeometry): THREE.BufferGeometry {
   o.computeBoundingSphere();
   return o;
 }
+
+/**
+ * Invisible-but-rendered anchor: shares a geometry's attributes with drawRange 0, so the buffers are uploaded on the
+ * first frame and stay resident (and counted by the GPU tracker) — "prebuilt" pools instead of lazy uploads mid-game.
+ */
+export function residentAnchor(geo: THREE.BufferGeometry, mat: THREE.Material): THREE.Mesh {
+  const g = new THREE.BufferGeometry();
+  for (const k of Object.keys(geo.attributes)) g.setAttribute(k, geo.attributes[k]);
+  if (geo.index) g.setIndex(geo.index);
+  g.setDrawRange(0, 0);
+  const m = new THREE.Mesh(g, mat);
+  m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; m.renderOrder = -10;
+  return m;
+}

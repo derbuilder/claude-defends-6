@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import type { World, Defender } from '../sim/world';
 import type { DefenderDef, HeroDef } from '../sim/types';
 import { buildDefenderModel, buildVehicleModel, buildHeroModel, buildProjectileGeometry, type BuiltModel } from './models';
-import { modelMaterial, outlineMaterial, outlineGeometry } from './renderer';
+import { modelMaterial, outlineMaterial, residentAnchor } from './renderer';
+import { ModelArena } from './modelArena';
 
 interface View {
   id: number; root: THREE.Group; body: THREE.Mesh; outline: THREE.Mesh; key: string; facing: number; recoil: number;
@@ -11,10 +12,17 @@ interface View {
   aura: THREE.Mesh | null; levelGlow: THREE.Mesh | null; bornAt: number;
 }
 
+const EMPTY_GEO = new THREE.BufferGeometry();
+
 export class DefenderLayer {
   readonly group = new THREE.Group();
   private views = new Map<number, View>();
-  private modelCache = new Map<string, { m: BuiltModel; outline: THREE.BufferGeometry }>();
+  /** All model variants live in one preallocated vertex arena → GPU memory stays flat however many upgrades are bought. */
+  readonly arena = new ModelArena((g) => {
+    if (this.ghostBody.geometry === g) return true;
+    for (const v of this.views.values()) if (v.body.geometry === g || v.outline.geometry === g || v.vehicleBody?.geometry === g || v.vehicleOutline?.geometry === g) return true;
+    return false;
+  });
   private rangeRing: THREE.Mesh; private rangeDisc: THREE.Mesh; private selRing: THREE.Mesh; private spotMarker: THREE.Mesh;
   private ghost: THREE.Group; private ghostBody: THREE.Mesh; private ghostKey = '';
   private crateMesh: THREE.InstancedMesh;
@@ -32,18 +40,21 @@ export class DefenderLayer {
     for (const m of [this.rangeRing, this.rangeDisc, this.selRing, this.spotMarker]) { m.visible = false; m.renderOrder = 3; this.group.add(m); }
     this.rangeRing.position.y = 1.6; this.rangeDisc.position.y = 1.5; this.selRing.position.y = 1.7; this.spotMarker.position.y = 2;
     this.ghost = new THREE.Group();
-    this.ghostBody = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.7, roughness: 0.7 }));
+    this.ghostBody = new THREE.Mesh(EMPTY_GEO, new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.7, roughness: 0.7 }));
     this.ghost.add(this.ghostBody); this.ghost.visible = false; this.group.add(this.ghost);
     const crateGeo = buildProjectileGeometry('crate');
     this.crateMesh = new THREE.InstancedMesh(crateGeo, modelMaterial(), 256);
     this.crateMesh.frustumCulled = false; this.crateMesh.count = 0; this.crateMesh.castShadow = true;
     this.group.add(this.crateMesh);
+    // keep the arena buffers referenced from the scene from the start (memory accounting; drawRange 0 → never drawn)
+    const anchor = new THREE.BufferGeometry();
+    anchor.setAttribute('position', this.arena.pos); anchor.setAttribute('normal', this.arena.nrm); anchor.setAttribute('color', this.arena.col);
+    const anchorO = new THREE.BufferGeometry(); anchorO.setAttribute('position', this.arena.pos); anchorO.setAttribute('normal', this.arena.onrm);
+    this.group.add(residentAnchor(anchor, modelMaterial()), residentAnchor(anchorO, outlineMaterial()));
   }
 
   private model(key: string, build: () => BuiltModel) {
-    let c = this.modelCache.get(key);
-    if (!c) { const m = build(); c = { m, outline: outlineGeometry(m.geometry) }; this.modelCache.set(key, c); }
-    return c;
+    return this.arena.get(key, build);
   }
 
   defModel(def: DefenderDef, tiers: [number, number, number]) {
@@ -116,7 +127,7 @@ export class DefenderLayer {
 
   /** Placement preview. */
   setGhost(def: DefenderDef | null, hero: HeroDef | null, x: number, y: number, ok: boolean, range: number) {
-    if (!def && !hero) { this.ghost.visible = false; return; }
+    if (!def && !hero) { this.ghost.visible = false; this.ghostKey = ''; this.ghostBody.geometry = EMPTY_GEO; return; }
     const key = def ? def.id : 'hero:' + hero!.id;
     if (key !== this.ghostKey) {
       this.ghostKey = key;
@@ -130,13 +141,13 @@ export class DefenderLayer {
     mat.color.setHex(ok ? 0xffffff : 0xff6b60);
     this.showRange(x, y, range, ok);
   }
-  hideGhost() { this.ghost.visible = false; this.ghostKey = ''; }
+  hideGhost() { this.ghost.visible = false; this.ghostKey = ''; this.ghostBody.geometry = EMPTY_GEO; }
 
   private createView(d: Defender): View {
     const root = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BufferGeometry(), modelMaterial());
+    const body = new THREE.Mesh(EMPTY_GEO, modelMaterial());
     body.castShadow = true; body.receiveShadow = false;
-    const outline = new THREE.Mesh(new THREE.BufferGeometry(), outlineMaterial());
+    const outline = new THREE.Mesh(EMPTY_GEO, outlineMaterial());
     root.add(body, outline);
     root.position.set(d.x, 0, d.y);
     this.group.add(root);

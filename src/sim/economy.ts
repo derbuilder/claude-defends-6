@@ -36,38 +36,52 @@ export function priceFor(base: number, difficulty: Difficulty, category: Defende
   return roundPrice(base * mul);
 }
 
-/** Per-pop income multiplier in thousandths (integer) for a given round. */
-export function popIncomeMilli(round: number, mode: SubMode): number {
+/**
+ * Per-map economy (expert maps that split every round over two tracks need roughly double the defence, so they pay more).
+ * incomeMul scales pop income and the end-of-round bonus; startCashBonus is added to the starting cash (not in sandbox).
+ * Maps not listed use { incomeMul: 1, startCashBonus: 0 }.
+ */
+export interface MapEconomy { incomeMul: number; startCashBonus: number }
+export const MAP_ECONOMY: Record<string, MapEconomy> = {
+  skyreach: { incomeMul: 1.6, startCashBonus: 500 },
+};
+const NO_MAP_ECONOMY: MapEconomy = { incomeMul: 1, startCashBonus: 0 };
+export function mapEconomy(mapId?: string): MapEconomy { return (mapId && MAP_ECONOMY[mapId]) || NO_MAP_ECONOMY; }
+
+/** Per-pop income multiplier in thousandths (integer) for a given round (optionally scaled by the map's incomeMul). */
+export function popIncomeMilli(round: number, mode: SubMode, mapId?: string): number {
   let m = 1000;
   if (round > 100) m = 50;
-  else if (round > 85) m = 100;
-  else if (round > 60) m = 200;
+  else if (round > 85) m = 150;
+  else if (round > 60) m = 250;
   else if (round > 50) m = 500;
   if (mode === 'halfCash') m = m >> 1;
-  return m;
+  const mul = mapEconomy(mapId).incomeMul;
+  return mul === 1 ? m : Math.round(m * mul);
 }
 
-export function roundBonus(round: number, mode: SubMode): number {
+export function roundBonus(round: number, mode: SubMode, mapId?: string): number {
   if (mode === 'purist') return 0;
-  const b = 100 + round;
+  const mul = mapEconomy(mapId).incomeMul;
+  const b = mul === 1 ? 100 + round : Math.round((100 + round) * mul);
   return mode === 'halfCash' ? b >> 1 : b;
 }
 
 export function startLives(difficulty: Difficulty, bonuses?: MetaBonuses): number {
   return DIFFICULTIES[difficulty].lives + (difficulty === 'nightmare' ? 0 : bonuses?.startLives ?? 0);
 }
-export function startCash(mode: SubMode, bonuses?: MetaBonuses): number {
+export function startCash(mode: SubMode, bonuses?: MetaBonuses, mapId?: string): number {
   if (mode === 'sandbox') return SANDBOX_CASH;
-  const c = START_CASH + (bonuses?.startCash ?? 0);
+  const c = START_CASH + (bonuses?.startCash ?? 0) + mapEconomy(mapId).startCashBonus;
   return mode === 'halfCash' ? c >> 1 : c;
 }
 
 /** Freeplay / late-game scaling (applies past the authored last round, and blimp ramp from 81). */
 export function blimpHpMul(round: number): number {
   if (round <= 80) return 1;
-  if (round <= 100) return 1 + (round - 80) * 0.02;
-  if (round <= 150) return 1.4 + (round - 100) * 0.05;
-  return 3.9 + (round - 150) * 0.15;
+  if (round <= 100) return 1 + (round - 80) * 0.01;
+  if (round <= 150) return 1.2 + (round - 100) * 0.05;
+  return 3.7 + (round - 150) * 0.15;
 }
 export function ceramicHpMul(round: number): number {
   if (round <= 80) return 1;

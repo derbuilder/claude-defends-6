@@ -7,7 +7,7 @@ import { cpus } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import type { BalloonType, Difficulty } from '../src/sim/types';
-import { DIFFICULTIES, popIncomeMilli } from '../src/sim/economy';
+import { DIFFICULTIES, popIncomeMilli, roundBonus } from '../src/sim/economy';
 import { BALLOONS, rbeOf } from '../src/sim/balloons';
 import { AUTHORED, roundRbe, roundDef } from '../src/sim/rounds';
 import { runGame, type GameReport } from './headless-sim';
@@ -103,7 +103,7 @@ function layers(t: BalloonType): number {
 }
 function roundLayers(r: number): number { let n = 0; for (const g of roundDef(r).groups) n += g.count * layers(g.type); return n; }
 /** Designed income for round r: bonus (100 + r) + pop cash for every layer in the round at that round's pop multiplier. */
-export function expectedIncome(r: number): number { return 100 + r + Math.floor((roundLayers(r) * popIncomeMilli(r, 'standard')) / 1000); }
+export function expectedIncome(r: number, mapId?: string): number { return roundBonus(r, 'standard', mapId) + Math.floor((roundLayers(r) * popIncomeMilli(r, 'standard', mapId)) / 1000); }
 function roundComp(r: number): string {
   return roundDef(r).groups.map((g) => `${g.count}${g.fortified ? 'F' : ''}${g.camo ? 'C' : ''}${g.regrow ? 'R' : ''} ${g.type}`).join(', ');
 }
@@ -182,7 +182,7 @@ function buildReport(jobs: Job[], results: Map<number, JobResult>, ctx: Ctx) {
     const r = g.r?.report; if (!r) continue;
     for (const rr of r.rounds) {
       if (rr.round < 1 || rr.round > AUTHORED.length || rr.leaks > 0 || rr.lives <= 0 || rr.income <= 0) continue;
-      const e = expectedIncome(rr.round);
+      const e = expectedIncome(rr.round, r.map);
       (ratios.get(rr.round) ?? ratios.set(rr.round, []).get(rr.round)!).push(rr.income / e);
     }
   }
@@ -276,7 +276,7 @@ function buildReport(jobs: Job[], results: Map<number, JobResult>, ctx: Ctx) {
 
   // ---- income
   L.push('## Income vs design bounds', '');
-  L.push('Expected income for round r = 100 + r (bonus) + layers(r) × pop multiplier (1.0 ≤ r50, 0.5 ≤ r60, 0.2 ≤ r85, 0.1 ≤ r100), where layers(r) = number of balloon layers in the round (each popped layer pays once). Ratio = actual / expected, over clean (no-leak) rounds of all runs; bounds 0.5–2.0. Regrow layers can push the ratio above 1.', '');
+  L.push('Expected income for round r = 100 + r (bonus) + layers(r) × pop multiplier (1.0 ≤ r50, 0.5 ≤ r60, 0.25 ≤ r85, 0.15 ≤ r100), both scaled by the per-map MAP_ECONOMY incomeMul (src/sim/economy.ts), where layers(r) = number of balloon layers in the round (each popped layer pays once). Ratio = actual / expected, over clean (no-leak) rounds of all runs; bounds 0.5–2.0. Regrow layers can push the ratio above 1.', '');
   if (incomeFlags.length) {
     L.push('Out-of-bounds rounds: ' + incomeFlags.map((f) => `r${f.round} (median ${f.med.toFixed(2)})`).join(', '), '');
     for (const f of incomeFlags) recs.push(`Income round ${f.round}: median ratio ${f.med.toFixed(2)} of design (${f.expected}). ${f.med > 2 ? 'Likely regrow farming — cap regrow pop cash or lower the round\'s regrow count.' : 'Pop cash too low — check pop multipliers / round content.'}`);

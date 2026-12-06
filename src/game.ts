@@ -141,10 +141,11 @@ export class Game {
       this.acc += dt * 60 * this.speed;
       const maxSteps = this.maxStepsPerFrame || (this.speed === 1 ? 2 : this.speed); // no catch-up bursts at 3x
       const budget = this.script ? 1e9 : 13; // ms of sim per frame; the game slows slightly instead of hitching
+      const wasWon = this.world.state === 'won';
       while (this.acc >= 1 && steps < maxSteps && (steps === 0 || performance.now() - t0 < budget)) {
         if (this.script) { const sc = this.script; while (sc.i < sc.commands.length && sc.commands[sc.i].tick === this.world.tick) this.world.issue(sc.commands[sc.i++].cmd); }
         this.world.step(); this.acc -= 1; steps++;
-        if (this.world.state === 'defeat' || this.ended) break;
+        if (this.world.state === 'defeat' || this.ended || (this.world.state === 'won' && !wasWon)) break; // stop exactly on the deciding tick
       }
       if (this.acc > 2 && !this.script) this.acc = 0; // drop backlog instead of spiralling
       if (this.script) this.acc = Math.min(this.acc, maxSteps);
@@ -422,6 +423,13 @@ export class Game {
     const r = this.opts.renderer;
     r.world.remove(this.mapScene.group);
     this.mapScene.dispose();
+    // free every per-game GPU buffer (instanced layers, model arena, pools); shared materials stay compiled
+    const seen = new Set<THREE.BufferGeometry>();
+    r.dynamic.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if ((m as unknown as THREE.InstancedMesh).isInstancedMesh) (m as unknown as THREE.InstancedMesh).dispose();
+      if (m.geometry && !seen.has(m.geometry)) { seen.add(m.geometry); m.geometry.dispose(); }
+    });
     r.dynamic.clear();
   }
 }

@@ -6,10 +6,9 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
-import { World, type Balloon } from '../src/sim/world';
+import { World } from '../src/sim/world';
 import type { Difficulty, GameConfig, InputLog, SubMode } from '../src/sim/types';
-import { DIFFICULTIES } from '../src/sim/economy';
-import { leakLives } from '../src/sim/balloons';
+import { DIFFICULTIES, mapEconomy, startCash } from '../src/sim/economy';
 import { DATA } from './registry';
 import { createStrategy, strategyHero, parseSingleTier2, TIER2_COMBOS } from './strategies';
 
@@ -60,13 +59,6 @@ export interface GameReport {
   log?: InputLog;
 }
 
-/** Wrap the private leak() so we can measure leaked RBE (also in sandbox where lives don't drop). Read-only: no state change. */
-function instrumentLeaks(world: World, onLeak: (rbe: number) => void) {
-  const w = world as unknown as { leak: (b: Balloon) => void };
-  const orig = w.leak;
-  w.leak = function (this: World, b: Balloon) { onLeak(leakLives(b.type, b.fortified, b.hp)); orig.call(this, b); };
-}
-
 export function makeWorld(cfg: GameConfig): World {
   const w = new World(cfg, DATA);
   w.emitEvents = false;
@@ -81,8 +73,13 @@ export function runGame(opts: RunOptions): GameReport {
   const strat = createStrategy(opts.strategy, world);
   const lastRound = Math.min(opts.rounds ?? DIFFICULTIES[opts.difficulty].lastRound, opts.mode === 'sandbox' ? 10_000 : DIFFICULTIES[opts.difficulty].lastRound);
   const maxTicksPerRound = opts.maxTicksPerRound ?? 216_000;
-  let roundRbe = 0, roundLeaks = 0;
-  instrumentLeaks(world, (rbe) => { roundRbe += rbe; roundLeaks++; });
+  let rbeMark = 0, leakMark = 0;
+  // Per-map economy (MAP_ECONOMY in economy.ts). Until world.ts passes mapId to startCash/roundBonus/popIncomeMilli,
+  // emulate it here: start-cash top-up now, and (incomeMul - 1) x round income added between rounds.
+  // Auto-detected: if the world already started with the map's start cash, the engine applies it and nothing is emulated.
+  const econ = mapEconomy(opts.map);
+  const emulateEcon = opts.mode !== 'sandbox' && (econ.incomeMul !== 1 || econ.startCashBonus !== 0) && world.cash === startCash(opts.mode, undefined);
+  if (emulateEcon) world.cash += opts.mode === 'halfCash' ? econ.startCashBonus >> 1 : econ.startCashBonus;
 
   const rounds: RoundRecord[] = [];
   let firstLeak: number | null = null, defeatRound: number | null = null, stuck = false;
@@ -90,6 +87,11 @@ export function runGame(opts: RunOptions): GameReport {
   let recorded = 0;
   const record = (r: number) => {
     const now = performance.now();
+    const roundRbe = world.stats.rbeLeaked - rbeMark, roundLeaks = world.stats.leaks - leakMark;
+    if (emulateEcon && world.state !== 'defeat' && world.stats.incomePerRound[r] !== undefined) {
+      const extra = Math.round(world.stats.incomePerRound[r] * (econ.incomeMul - 1));
+      world.cash += extra; world.stats.incomePerRound[r] += extra;
+    }
     rounds.push({ round: r, cash: world.cash, lives: world.lives, rbeLeaked: roundRbe, leaks: roundLeaks, income: world.stats.incomePerRound[r] ?? 0, ticks: world.tick - roundStartTick, ms: now - roundT });
     if (roundLeaks > 0 && firstLeak === null) firstLeak = r;
     if (opts.verbose) {
@@ -97,7 +99,7 @@ export function runGame(opts: RunOptions): GameReport {
       console.log(`round ${String(r).padStart(3)}  cash ${String(rr.cash).padStart(7)}  lives ${String(rr.lives).padStart(6)}  leakedRBE ${String(rr.rbeLeaked).padStart(6)}  income ${String(rr.income).padStart(5)}  ticks ${String(rr.ticks).padStart(6)}  ${rr.ms.toFixed(0).padStart(5)} ms  [${strat.progress()}]`);
     }
     recorded = r;
-    roundRbe = 0; roundLeaks = 0;
+    rbeMark = world.stats.rbeLeaked; leakMark = world.stats.leaks;
   };
 
   for (;;) {

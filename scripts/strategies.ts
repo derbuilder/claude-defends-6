@@ -80,7 +80,34 @@ export function coverageCandidates(world: World, fp: Footprint, radius: number, 
   return c;
 }
 
-export type SpotMode = 'cover' | 'low' | 'buff';
+export type SpotMode = 'cover' | 'low' | 'buff' | 'exit';
+
+/** Candidates sorted by coverage of the last 18% of the track(s), weighted toward the exit (exit guard: catches leftover fast layers). */
+function exitCandidates(world: World, fp: Footprint, radius: number, range: number, needsLOS: boolean, track = -1): Cand[] {
+  const r = Math.min(range >= 9000 ? INF_COVER_RANGE : Math.round(range / 5) * 5, INF_COVER_RANGE);
+  const key = `exit|${world.map.id}|${world.config.mode === 'reverse' ? 'r' : 'f'}|${fp}|${radius}|${r}|${needsLOS ? 1 : 0}|${track}`;
+  let c = candCache.get(key);
+  if (c) return c;
+  const g = geo(world);
+  const r2 = r * r;
+  c = [];
+  for (const p of staticValid(world, fp, radius)) {
+    let s = 0;
+    for (const q of g.samples) {
+      if (track >= 0 && q.track !== track) continue;
+      const f = q.dist / world.tracks[q.track].length;
+      if (f < 0.82) continue;
+      const dx = q.x - p.x, dy = q.y - p.y;
+      if (dx * dx + dy * dy > r2) continue;
+      if (needsLOS && g.los.length && losBlocked(g.los, p.x, p.y, q.x, q.y)) continue;
+      s += 1 + 5 * (f - 0.82);
+    }
+    c.push({ x: p.x, y: p.y, score: s });
+  }
+  c.sort((a, b) => b.score - a.score || a.y - b.y || a.x - b.x);
+  candCache.set(key, c);
+  return c;
+}
 
 export interface PlaceSpec { fp: Footprint; radius: number; range: number; needsLOS: boolean; buffRange: number }
 
@@ -105,7 +132,7 @@ export function heroPlaceSpec(h: HeroDef): PlaceSpec {
 }
 
 /** Find a valid spot right now. */
-export function findSpot(world: World, spec: PlaceSpec, mode: SpotMode): { x: number; y: number } | null {
+export function findSpot(world: World, spec: PlaceSpec, mode: SpotMode, forceTrack = -1): { x: number; y: number } | null {
   if (mode === 'buff') {
     // maximise value of own attacking defenders within buff range
     const list = coverageCandidates(world, spec.fp, spec.radius, 120, false);
@@ -123,8 +150,12 @@ export function findSpot(world: World, spec: PlaceSpec, mode: SpotMode): { x: nu
     }
     return best;
   }
-  let track = -1;
-  if (mode === 'cover' && world.tracks.length > 1) {
+  if (mode === 'exit') {
+    for (const p of exitCandidates(world, spec.fp, spec.radius, spec.range, spec.needsLOS, forceTrack)) if (world.placementError(spec.fp, spec.radius, p.x, p.y) === null) return p;
+    return null;
+  }
+  let track = forceTrack;
+  if (track < 0 && mode === 'cover' && world.tracks.length > 1) {
     // multi-track maps: cover the track that currently has the least defence
     const g = geo(world);
     const cov = world.tracks.map(() => 0);
@@ -164,8 +195,8 @@ export function busyTrackPoint(world: World): { x: number; y: number } {
 // Build-order plans
 // ---------------------------------------------------------------------------
 export type Step =
-  | { k: 'place'; def: string; tag: string; spot?: SpotMode; alt?: string; target?: TargetMode | SpecialTargetMode }
-  | { k: 'up'; tag: string; path: 0 | 1 | 2; to: number }
+  | { k: 'place'; def: string; tag: string; spot?: SpotMode; alt?: string; target?: TargetMode | SpecialTargetMode; track?: number; oneLife?: boolean }
+  | { k: 'up'; tag: string; path: 0 | 1 | 2; to: number; oneLife?: boolean }
   | { k: 'hero'; spot?: SpotMode }
   | { k: 'wait'; round: number };
 
@@ -173,6 +204,8 @@ const P = (def: string, tag: string, o: { spot?: SpotMode; alt?: string; target?
 const U = (tag: string, path: 0 | 1 | 2, to: number): Step => ({ k: 'up', tag, path, to });
 const H = (spot: SpotMode = 'cover'): Step => ({ k: 'hero', spot });
 const W = (round: number): Step => ({ k: 'wait', round });
+/** Step only used in one-life games (Nightmare): extra safety coverage. */
+const NM = (st: Step): Step => ({ ...st, oneLife: true } as Step);
 
 export interface PlanDef {
   name: string; heroId: string | null; plan: Step[]; loop: Step[]; desc: string;
@@ -184,37 +217,36 @@ export interface PlanDef {
 const PLANS: Record<string, PlanDef> = {
   balanced: {
     name: 'balanced', heroId: 'tamsin',
-    desc: 'Glaive Rangers + Pin Flinger early, Spike Wheel, Powder Keg (lead), Caltrop Forge, Sharpshooter (camo/lead), Outpost once defence is up; blimps via Blimp Breaker / Hull Breaker / Seal Master / Thunderclap.',
+    desc: 'Three Glaive Rangers + Pin Flinger early, Powder Keg (lead), Sharpshooter (camo/lead), Ronin Binding Seal before the first Hauler, Caltrop Forge, Outpost once defence is up; late blimps via Blimp Breaker / Thunderclap / Grand Unsealing / Skysunder.',
     plan: [
-      P('glaiveRanger', 'g1'), P('pinFlinger', 'p1'), U('g1', 1, 1), U('g1', 1, 2), U('g1', 0, 1), U('g1', 0, 2),
-      P('glaiveRanger', 'g2'), U('g2', 1, 2), U('g2', 0, 2), H(),
-      P('spikeWheel', 'w1'), U('w1', 0, 2), U('p1', 2, 2),
+      P('pinFlinger', 'p1'), P('glaiveRanger', 'g1'), P('spikeWheel', 'w1'), U('g1', 1, 2), U('g1', 0, 2), U('p1', 2, 2),
+      P('glaiveRanger', 'g2'), U('g2', 1, 2), U('g2', 0, 2), H(), U('w1', 0, 2),
       P('powderKeg', 'k1'), U('k1', 0, 2),
-      P('caltropForge', 'cf'), U('cf', 1, 2), U('cf', 0, 2),
-      U('g1', 0, 3), U('g2', 0, 3),
-      P('sharpshooter', 's1'), U('s1', 0, 2), U('s1', 1, 2),
+      P('glaiveRanger', 'g3'), U('g3', 1, 2), U('g3', 0, 2),
       P('outpost', 'op', { spot: 'buff' }), U('op', 0, 2),
-      U('k1', 2, 3), U('cf', 0, 3), U('g1', 0, 4), U('s1', 0, 3),
-      P('ronin', 'r1'), U('r1', 2, 2), U('r1', 1, 4),
-      U('s1', 0, 4), U('k1', 2, 4), U('cf', 0, 4), U('g2', 0, 4),
-      U('r1', 1, 5), U('s1', 0, 5), U('g1', 0, 5), U('k1', 2, 5),
+      P('sharpshooter', 's1'), U('s1', 0, 2), U('s1', 1, 2), U('g1', 0, 3), U('g2', 0, 3),
+      P('ronin', 'r1'), U('r1', 2, 2), U('r1', 1, 3),
+      P('caltropForge', 'cf'), U('cf', 1, 2), U('cf', 0, 2), U('r1', 1, 4), U('s1', 0, 3), U('g3', 0, 3),
+      U('s1', 0, 4), U('k1', 2, 3), U('k1', 2, 4), U('cf', 0, 3),
+      U('g1', 0, 4), U('cf', 0, 4), U('g2', 0, 4),
+      U('r1', 1, 5), U('s1', 0, 5), U('g1', 0, 5), U('k1', 2, 5), U('cf', 0, 5),
     ],
     loop: [P('sharpshooter', 'sx'), U('sx', 1, 2), U('sx', 0, 4), P('ronin', 'rx'), U('rx', 2, 2), U('rx', 1, 4)],
   },
   militaryLine: {
     name: 'militaryLine', heroId: 'hollis',
-    desc: 'Sharpshooters, two Rotary Gunners (target first; Armor-Piercing for lead, Tracer Sight for camo), Corsair/Deep Diver on water, Siege Mortar, Skyhawk (Spotter Radar camo); blimps via Blimp Breaker, Harpoon, Strike Interceptor, Ironstorm.',
+    desc: 'Sharpshooters, two Rotary Gunners (target first; Armor-Piercing for lead, Tracer Sight for camo), Corsair/Deep Diver on water, Siege Mortar, Skyhawk (Spotter Radar camo); blimps via Blimp Breaker (before the first Hauler), Rocket Storm, Harpoon, Strike Interceptor, Ironstorm.',
     plan: [
       P('sharpshooter', 's1'), U('s1', 1, 1),
       P('rotaryGunner', 'rg', { target: 'first' }), U('rg', 0, 1), U('rg', 1, 1), U('rg', 0, 2), U('rg', 1, 2), U('s1', 0, 1), H(),
       P('rotaryGunner', 'rg2', { target: 'first' }), U('rg2', 0, 1), U('rg2', 0, 2), U('rg2', 2, 2),
-      U('s1', 1, 2), U('s1', 0, 1), U('rg2', 2, 3), U('rg', 1, 3),
+      U('s1', 1, 2), U('rg2', 2, 3), U('rg', 1, 3),
       P('corsair', 'c1', { alt: 'deepDiver' }), U('c1', 0, 2), U('c1', 2, 2),
-      U('s1', 0, 2),
+      U('s1', 0, 2), U('s1', 0, 3), U('s1', 0, 4),
       P('siegeMortar', 'm1', { spot: 'low' }), U('m1', 0, 2), U('m1', 2, 1),
-      U('s1', 0, 3), U('rg', 1, 4),
+      U('rg', 1, 4),
       P('skyhawk', 'h1', { spot: 'low' }), U('h1', 0, 2), U('h1', 2, 3),
-      U('rg2', 2, 4), U('m1', 0, 4), U('s1', 0, 4),
+      U('rg2', 2, 4), U('m1', 0, 4),
       P('sharpshooter', 's2'), U('s2', 1, 2), U('s2', 0, 2), U('s2', 1, 4),
       U('c1', 0, 4), U('h1', 2, 4),
       U('s2', 1, 5), U('s1', 0, 5), U('rg2', 2, 5), U('rg', 1, 5), U('m1', 0, 5), U('h1', 2, 5), U('c1', 0, 5),
@@ -223,17 +255,16 @@ const PLANS: Record<string, PlanDef> = {
   },
   magicCore: {
     name: 'magicCore', heroId: 'seraphine',
-    desc: 'Ronin (innate camo, Thunder Pellets for lead), Arcanist (Third Eye camo), Prism Titan, Alchemist buffing; blimps via Seal Master / Grand Unsealing, Arc Conduit, Sunforge Ray.',
+    desc: 'Ronin (innate camo, Thunder Pellets for lead), early Seraphine, Arcanist (Third Eye camo), Prism Titan, Alchemist buffing; blimps via Seal Master / Grand Unsealing, Arc Conduit, Sunforge Ray.',
     plan: [
-      P('ronin', 'r1'), U('r1', 0, 1), U('r1', 1, 1), U('r1', 0, 2),
-      P('ronin', 'r2'), U('r2', 0, 2), U('r1', 1, 2), H(), U('r2', 2, 2),
-      P('arcanist', 'a1'), U('a1', 0, 2), U('a1', 2, 2),
-      P('prismTitan', 'pt'), U('pt', 0, 2), U('pt', 2, 2),
-      U('r1', 0, 3), U('r2', 0, 3),
+      P('pinFlinger', 'p1'), P('glaiveRanger', 'g1'), P('spikeWheel', 'w1'), U('g1', 1, 2), U('g1', 0, 2), U('p1', 2, 2),
+      P('ronin', 'r1'), U('r1', 0, 1), U('r1', 1, 1), H(), U('r1', 0, 2), U('r1', 1, 2),
+      P('ronin', 'r2'), U('r2', 0, 2), U('r2', 2, 2),
+      P('arcanist', 'a1'), U('a1', 0, 2), U('a1', 2, 2), U('r1', 0, 3),
+      P('ronin', 'r3'), U('r3', 2, 2), U('r3', 1, 3), P('glaiveRanger', 'g2'), U('g2', 1, 2), U('g2', 0, 2),
+      P('prismTitan', 'pt'), U('pt', 0, 2), U('pt', 2, 2), U('r2', 0, 3), U('a1', 0, 3),
       P('alchemist', 'al', { spot: 'buff' }), U('al', 0, 2), U('al', 1, 2),
-      U('pt', 0, 3), U('a1', 0, 3),
-      P('ronin', 'r3'), U('r3', 2, 2), U('r3', 1, 3),
-      U('al', 0, 3), U('r1', 0, 4), U('r3', 1, 4), U('pt', 0, 4), U('a1', 0, 4), U('r2', 0, 4),
+      U('pt', 0, 3), U('r3', 1, 4), U('r1', 0, 4), U('al', 0, 3), U('pt', 0, 4), U('a1', 0, 4), U('r2', 0, 4),
       U('r3', 1, 5), U('a1', 0, 5), U('r1', 0, 5),
       P('alchemist', 'al2', { spot: 'buff' }), U('al2', 1, 2), U('al2', 0, 4),
       U('pt', 0, 5),
@@ -242,21 +273,19 @@ const PLANS: Record<string, PlanDef> = {
   },
   primaryRush: {
     name: 'primaryRush', heroId: 'tamsin',
-    desc: 'Pin Flinger / Spike Wheel / Powder Keg / Frost Totem heavy (+ one Glaive Ranger backbone); camo via Hawkeye Goggles + Outpost; lead via Powder Keg, Crystal Shatter & Boulder Heave; blimps via Skysunder keg, Avalanche Arm, Frostheart Titan.',
+    desc: 'Pin Flinger / Spike Wheel / Powder Keg / Frost Totem heavy (+ Glaive Ranger backbone); camo via Hawkeye Goggles + Outpost; lead via Powder Keg, Crystal Shatter & Boulder Heave; blimps via Hull Breaker / Skysunder keg, Avalanche Arm, Frostheart Titan.',
     plan: [
-      P('glaiveRanger', 'g1'), P('pinFlinger', 'a'), U('g1', 1, 2), U('g1', 0, 2),
-      P('spikeWheel', 'w'), U('w', 0, 2), H(),
-      P('pinFlinger', 'b'), U('b', 0, 2), U('a', 0, 2),
-      P('spikeWheel', 'w2'), U('w2', 0, 2), U('a', 2, 2), U('b', 2, 2),
+      P('pinFlinger', 'a'), P('glaiveRanger', 'g1'), P('spikeWheel', 'w'), U('g1', 1, 2), U('g1', 0, 2), U('a', 2, 2),
+      P('glaiveRanger', 'g2'), U('g2', 1, 2), U('g2', 0, 2), H(), U('w', 0, 2), U('a', 0, 2),
       P('powderKeg', 'k'), U('k', 0, 2), U('k', 1, 1),
-      U('g1', 0, 3), U('a', 0, 3), U('w', 0, 3),
-      P('frostTotem', 'f'), U('f', 0, 2), U('f', 2, 2),
-      U('k', 0, 3), U('b', 0, 3), U('w2', 2, 2), U('w2', 0, 3),
       P('outpost', 'op', { spot: 'buff' }), U('op', 0, 2),
-      U('a', 0, 4), U('f', 2, 3),
+      P('pinFlinger', 'b'), U('b', 0, 2), U('b', 2, 2),
+      U('g1', 0, 3), U('a', 0, 3), U('g2', 0, 3),
+      P('frostTotem', 'f'), U('f', 0, 2), U('f', 2, 2),
       P('powderKeg', 'k2'), U('k2', 1, 2), U('k2', 2, 3),
-      U('k', 0, 4), U('w', 0, 4), U('g1', 0, 4), U('b', 0, 4),
-      U('k2', 2, 4), U('f', 2, 4),
+      U('k', 0, 3), U('b', 0, 3), U('w', 0, 3),
+      U('a', 0, 4), U('f', 2, 3), U('k2', 2, 4),
+      U('k', 0, 4), U('g1', 0, 4), U('b', 0, 4), U('f', 2, 4), U('w', 0, 4),
       P('pinFlinger', 'c'), U('c', 2, 2), U('c', 1, 4),
       U('a', 0, 5), U('k2', 2, 5), U('g1', 0, 5),
       U('f', 2, 5), U('c', 1, 5), U('w', 0, 5), U('k', 0, 5),
@@ -265,18 +294,19 @@ const PLANS: Record<string, PlanDef> = {
   },
   economy: {
     name: 'economy', heroId: 'barnaby',
-    desc: 'Cheap defence (Glaive, Rotary Gunner), three early Fruit Orchards (to 3-0-2 / 4-0-2), Powder Keg for lead, then strong tier-5s (Thunderclap Rifle, Grand Unsealing, Cataclysm Keg, Skyrender).',
+    desc: 'Cheap defence (Glaives, Rotary Gunner, Powder Keg for lead), three Fruit Orchards (to 3-0-2 / 4-0-2) once defence holds, then strong tier-5s (Thunderclap Rifle, Grand Unsealing, Cataclysm Keg, Skyrender).',
     plan: [
-      P('glaiveRanger', 'g1'), P('pinFlinger', 'p1'), U('g1', 1, 2), U('g1', 0, 2),
+      P('pinFlinger', 'p1'), P('glaiveRanger', 'g1'), P('spikeWheel', 'w1'), U('g1', 1, 2), U('g1', 0, 2), U('p1', 2, 2),
       P('rotaryGunner', 'rg', { target: 'first' }), U('rg', 0, 1), U('rg', 1, 1),
       H(), P('fruitOrchard', 'o1', { spot: 'low' }), U('rg', 0, 2), U('rg', 1, 2),
+      P('powderKeg', 'k1'), U('k1', 0, 2), U('k1', 2, 2),
+      P('outpost', 'op', { spot: 'buff' }), U('op', 0, 2),
       P('fruitOrchard', 'o2', { spot: 'low' }), U('o1', 0, 2), U('o2', 0, 2),
-      U('p1', 2, 2), P('powderKeg', 'k1'), U('k1', 0, 2), U('k1', 2, 2), U('rg', 1, 3),
+      P('glaiveRanger', 'g2'), U('g2', 1, 2), U('g2', 0, 2), U('rg', 1, 3),
       P('fruitOrchard', 'o3', { spot: 'low' }), U('o3', 0, 2), U('o1', 2, 2), U('o2', 2, 2), U('o3', 2, 2),
+      U('g1', 0, 3), P('ronin', 'r2'), U('r2', 2, 2), U('r2', 1, 3),
       U('o1', 0, 3), U('o2', 0, 3), U('o3', 0, 3),
-      U('g1', 0, 3),
-      P('sharpshooter', 's1'), U('s1', 0, 2), U('s1', 1, 2), U('s1', 0, 3),
-      P('ronin', 'r2'), U('r2', 2, 2), U('r2', 1, 4),
+      P('sharpshooter', 's1'), U('s1', 0, 2), U('s1', 1, 2), U('s1', 0, 3), U('r2', 1, 4),
       U('o1', 0, 4), U('k1', 0, 4), U('rg', 1, 4), U('s1', 0, 4), U('g1', 0, 4),
       U('s1', 0, 5), U('r2', 1, 5), U('k1', 0, 5), U('rg', 1, 5),
       P('caltropForge', 'cf'), U('cf', 1, 2), U('cf', 0, 4),
@@ -288,7 +318,7 @@ const PLANS: Record<string, PlanDef> = {
 export const STRATEGY_NAMES = Object.keys(PLANS);
 /** Register / override a plan at runtime (experiments, tuning tools). */
 export function registerPlan(pd: PlanDef) { PLANS[pd.name] = pd; }
-export const DSL = { P, U, H, W };
+export const DSL = { P, U, H, W, NM };
 export function planDef(name: string): PlanDef | undefined { return PLANS[name]; }
 
 // ---------------------------------------------------------------------------
@@ -353,8 +383,56 @@ class PlanRunner implements Strategy {
 
   constructor(private pd: PlanDef, world: World) {
     this.name = pd.name; this.heroId = pd.heroId;
-    this.steps = pd.plan.slice();
-    void world;
+    const oneLife = world.startLivesValue <= 1;
+    this.steps = this.mirror(pd.plan.filter((st) => oneLife || !('oneLife' in st && st.oneLife)), world);
+  }
+
+  /**
+   * Multi-track maps: every short-range defender in the plan is mirrored once per extra track (tag~k), placed on that
+   * track, and receives the same upgrades. Infinite-range, support, water and spot/orbit defenders are not mirrored.
+   */
+  // Copies are bought last track first (empirically the better order on Skyreach; both tracks are the same length).
+  private mirror(steps: Step[], world: World): Step[] {
+    const n = world.tracks.length;
+    if (n < 2) return steps.slice();
+    const mirrored = new Set<string>();
+    const out: Step[] = [];
+    for (const s of steps) {
+      if (s.k === 'place') {
+        const def = world.data.defenders[s.def];
+        const spec = def ? defPlaceSpec(def) : null;
+        const ok = def && spec && spec.range < 9000 && def.category !== 'support' && def.footprint !== 'water' && def.motion === 'static' && ((s.spot ?? 'cover') === 'cover' || s.spot === 'exit');
+        if (!ok) { out.push(s); continue; }
+        mirrored.add(s.tag);
+        for (let k = 0; k < n; k++) { const t = n - 1 - k; out.push({ ...s, tag: t ? s.tag + "~" + t : s.tag, track: t }); }
+      } else if (s.k === 'up' && mirrored.has(s.tag)) {
+        for (let k = 0; k < n; k++) { const t = n - 1 - k; out.push({ ...s, tag: t ? s.tag + "~" + t : s.tag }); }
+      } else out.push(s);
+    }
+    return out;
+  }
+
+  private blockIdx = -1;
+  private blockRound = 0;
+  /**
+   * Anti-stall: if the same expensive step has blocked the build order for 4+ rounds and still costs > 2.5x the cash
+   * in hand, defer it behind one more iteration of the (cheaper) loop block so the cash keeps buying defence.
+   * Late game (round >= 70, tier-5 prices): a step blocked for 3+ rounds is deferred once, whatever the ratio, so the
+   * build does not bank 30k+ for a single tier 5 while the blimp rounds ramp up.
+   */
+  private deferredOnce = new Set<Step>();
+  private stalled(world: World, cost: number, cash: number): boolean {
+    if (this.blockIdx !== this.idx) { this.blockIdx = this.idx; this.blockRound = world.round; return false; }
+    if (!this.pd.loop.length) return false;
+    const late = world.round >= 70 && !this.deferredOnce.has(this.steps[this.idx]);
+    if (late ? world.round - this.blockRound < 3 : world.round - this.blockRound < 4 || cost < cash * 2.5) return false;
+    const st = this.steps.splice(this.idx, 1)[0];
+    if (late) this.deferredOnce.add(st);
+    const n = ++this.loopN;
+    const block = this.mirror(this.pd.loop, world).map((x) => ('tag' in x ? { ...x, tag: x.tag.replace(/(~\d+)?$/, (m) => n + m) } as Step : x));
+    this.steps.splice(this.idx, 0, ...block, st);
+    this.blockIdx = -1;
+    return true;
   }
 
   progress() { return `${this.idx}/${this.steps.length} loop${this.loopN}`; }
@@ -422,7 +500,7 @@ class PlanRunner implements Strategy {
       if (this.idx >= this.steps.length) {
         if (!this.pd.loop.length) break;
         const n = ++this.loopN;
-        for (const s of this.pd.loop) this.steps.push('tag' in s ? { ...s, tag: s.tag + n } as Step : s);
+        for (const s of this.mirror(this.pd.loop, world)) this.steps.push('tag' in s ? { ...s, tag: s.tag.replace(/(~\d+)?$/, (m) => n + m) } as Step : s);
       }
       const s = this.steps[this.idx];
       if (s.k === 'wait') { if (world.round >= s.round) { this.idx++; continue; } break; }
@@ -430,7 +508,7 @@ class PlanRunner implements Strategy {
         const h = world.config.heroId ? world.data.heroes[world.config.heroId] : null;
         if (!h || world.heroPlaced) { this.idx++; continue; }
         const price = world.heroPrice();
-        if (cash < price && !sandbox) break;
+        if (cash < price && !sandbox) { if (this.stalled(world, price, cash)) continue; break; }
         const spot = findSpot(world, heroPlaceSpec(h), s.spot ?? 'cover');
         if (!spot) { this.idx++; continue; }
         issue({ t: 'placeHero', x: spot.x, y: spot.y });
@@ -444,8 +522,8 @@ class PlanRunner implements Strategy {
         const def = world.data.defenders[defId];
         if (!def || !world.canUseDefender(defId)) { this.missing.add(s.tag); this.idx++; continue; }
         const price = world.defPrice(defId);
-        if (cash < price && !sandbox) break;
-        let spot = findSpot(world, defPlaceSpec(def), s.spot ?? 'cover');
+        if (cash < price && !sandbox) { if (this.stalled(world, price, cash)) continue; break; }
+        let spot = findSpot(world, defPlaceSpec(def), s.spot ?? 'cover', s.track ?? -1);
         if (!spot && s.alt && world.data.defenders[s.alt]) {
           const altDef = world.data.defenders[s.alt];
           if (cash >= world.defPrice(s.alt) || sandbox) { const sp2 = findSpot(world, defPlaceSpec(altDef), s.spot ?? 'cover'); if (sp2) { spot = sp2; defId = s.alt; } }
@@ -472,7 +550,7 @@ class PlanRunner implements Strategy {
       const blk = upgradeBlock(tiers, s.path, lock, taken);
       if (blk !== 'ok') { this.idx++; continue; }
       const cost = upgradePrice(d.def, s.path, tiers[s.path] + 1, world.config.difficulty, world.config.bonuses);
-      if (cash < cost && !sandbox) break;
+      if (cash < cost && !sandbox) { if (this.stalled(world, cost, cash)) continue; break; }
       issue({ t: 'upgrade', id: d.id, path: s.path });
       cash -= cost;
       tiers[s.path]++;

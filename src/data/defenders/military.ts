@@ -40,8 +40,8 @@ const sharpshooter: DefenderDef = {
         [{ attack: 'shot', set: { dmgType: 'normal' } }], 'belt_pouches', 0xc9a24a),
       up('Heavy Caliber', 600, '+2 damage per shot.', 'crosshair',
         [{ attack: 'shot', add: { damage: 2 } }], 'weapon_rifle', 0x556b2f),
-      up('Hull Piercer', 2500, '+5 damage and +4 vs Ceramics.', 'pierce',
-        [{ attack: 'shot', add: { damage: 5 }, set: { bonus: { ceramic: 4 } } }], 'weapon_scope', 0x3a3f4a),
+      up('Hull Piercer', 2500, '+5 damage, +4 vs Ceramics and +6 vs blimps.', 'pierce',
+        [{ attack: 'shot', add: { damage: 5 }, set: { bonus: { ceramic: 4, blimp: 6 } } }], 'weapon_scope', 0x3a3f4a),
       up('Blimp Breaker', 5000, '+10 damage, +20 vs blimps. Ability: Precision Shot hits the strongest blimp for 1200.', 'skull',
         [
           { attack: 'shot', add: { damage: 10 }, set: { bonus: { ceramic: 6, blimp: 20 } } },
@@ -176,7 +176,7 @@ const corsair: DefenderDef = {
   desc: 'A sailing ship that fires darts from both rails. Can become a cannon warship or a rich trading vessel.',
   flavor: 'Captain of a crew of one and a parrot-shaped weathervane. Sings sea shanties completely off-key.',
   attacks: [{
-    id: 'darts', kind: 'projectile', damage: 1, pierce: 3, rate: 60, range: 150, dmgType: 'sharp',
+    id: 'darts', kind: 'projectile', damage: 1, pierce: 4, rate: 45, range: 150, dmgType: 'sharp',
     speed: 14, count: 2, spread: 20, lifetime: 20, size: 5, flight: 'straight', visual: 'dart', cashPerPop: 0, needsLOS: false,
   }],
   paths: [
@@ -185,7 +185,7 @@ const corsair: DefenderDef = {
         [{ attack: 'darts', mul: { rate: 0.8 } }], 'hat_bandana', 0x7a1f2b),
       up('Broadside Cannons', 450, 'Adds a cannon that fires exploding cannonballs.', 'cannon',
         [{ addAttack: {
-          id: 'cannon', kind: 'projectile', damage: 1, pierce: 1, rate: 75, range: 150, dmgType: 'explosive', speed: 10, count: 1, spread: 0,
+          id: 'cannon', kind: 'projectile', damage: 1, pierce: 1, rate: 60, range: 150, dmgType: 'explosive', speed: 10, count: 1, spread: 0,
           lifetime: 25, size: 7, flight: 'straight', visual: 'cannonball', needsLOS: false, cashPerPop: 0,
           splash: { radius: 40, damage: 1, pierce: 16, dmgType: 'explosive' },
         } }], 'weapon_cannon', 0x3b3b3b),
@@ -426,9 +426,9 @@ const siegeMortar: DefenderDef = {
   desc: 'Lobs explosive shells at a target spot anywhere on the map.',
   flavor: 'Does long division in his head to aim every shot, then adds a little extra for luck.',
   attacks: [{
-    id: 'shell', kind: 'projectile', damage: 1, pierce: 1, rate: 110, range: 9999, dmgType: 'explosive',
+    id: 'shell', kind: 'projectile', damage: 1, pierce: 1, rate: 85, range: 9999, dmgType: 'explosive',
     speed: 8, count: 1, spread: 0, lifetime: 60, size: 8, flight: 'lob', visual: 'shell', needsLOS: false,
-    splash: { radius: 45, damage: 1, pierce: 30, dmgType: 'explosive' },
+    splash: { radius: 50, damage: 1, pierce: 40, dmgType: 'explosive' },
   }],
   paths: [
     [

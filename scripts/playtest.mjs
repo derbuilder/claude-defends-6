@@ -222,7 +222,7 @@ async function replayTest() {
   const expPath = 'reports/determinism/expected.json';
   if (!existsSync(logPath)) return { skipped: 'no determinism log (run npx tsx scripts/determinism.ts first)' };
   const log = JSON.parse(readFileSync(logPath, 'utf8'));
-  const expected = existsSync(expPath) ? JSON.parse(readFileSync(expPath, 'utf8')) : null;
+  const expRaw = existsSync(expPath) ? JSON.parse(readFileSync(expPath, 'utf8')) : null; const expected = expRaw ? (expRaw.summary ?? expRaw) : null;
   const page = await newPage(1280, 720);
   // 1) pure sim in the browser engine
   const pure = await page.evaluate(async (l) => await window.__popfront.replayHash(l), log);
@@ -233,7 +233,7 @@ async function replayTest() {
   const rendered = await page.evaluate(() => { const g = window.__popfront.game; return { summary: g.world.summary(), gpu: g.gpu.samples, drift: g.gpu.drift(), prof: g.profiler.report() }; });
   await page.screenshot({ path: `${OUT}/replay-end.png` });
   await page.close();
-  const strip = (s) => s && ({ cash: s.cash, lives: s.lives, pops: s.pops, round: s.round, hash: s.hash });
+  const strip = (s) => s && ({ cash: s.cash, lives: s.lives, pops: s.pops, round: s.round, tick: s.tick, state: s.state, hash: s.hash });
   return {
     endTick: log.endTick, expected: strip(expected), browserPure: strip(pure), browserRendered: strip(rendered.summary), seconds: (Date.now() - t0) / 1000,
     identical: !!expected && JSON.stringify(strip(expected)) === JSON.stringify(strip(pure)) && JSON.stringify(strip(pure)) === JSON.stringify(strip(rendered.summary)),

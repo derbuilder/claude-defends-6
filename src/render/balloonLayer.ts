@@ -4,7 +4,7 @@ import type { World, Balloon } from '../sim/world';
 import { BALLOONS } from '../sim/balloons';
 import type { BalloonType } from '../sim/types';
 import { buildBalloonGeometry, buildBalloonDecalGeometry, buildBlimpModel } from './models';
-import { outlineMaterialRelative, outlineGeometry } from './renderer';
+import { outlineMaterialRelative, outlineGeometry, residentAnchor } from './renderer';
 
 const CAP = 4096;
 const KIND: Partial<Record<BalloonType, number>> = { zebra: 1, rainbow: 2, ceramic: 3, lead: 4, white: 5, black: 6 };
@@ -73,6 +73,7 @@ export class BalloonLayer {
         meshes.push(m); outlines.push(o); this.group.add(m);
       }
       this.blimps.set(type, { meshes, outlines, geos, ogeos, used: 0 });
+      for (let st = 1; st < 4; st++) this.group.add(residentAnchor(geos[st], mat2), residentAnchor(ogeos[st], omat));
     }
     const bar = new THREE.PlaneGeometry(1, 1);
     this.barBg = new THREE.InstancedMesh(bar, new THREE.MeshBasicMaterial({ color: 0x1b1420, depthTest: false, transparent: true, opacity: 0.85 }), 128);

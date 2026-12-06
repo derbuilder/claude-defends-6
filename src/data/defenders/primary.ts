@@ -22,7 +22,7 @@ const STATIC_MODES: DefenderDef['targetModes'] = ['first', 'last', 'close', 'str
 // Pin Flinger — throws sharp darts
 // ---------------------------------------------------------------------------
 const pinFlingerMain: AttackSpec = {
-  id: 'main', kind: 'projectile', damage: 1, pierce: 2, rate: 57, range: 130, dmgType: 'sharp',
+  id: 'main', kind: 'projectile', damage: 1, pierce: 2, rate: 50, range: 130, dmgType: 'sharp',
   speed: 14, count: 1, spread: 0, lifetime: 20, size: 5, flight: 'straight', visual: 'dart', knockback: 0,
 };
 
@@ -106,7 +106,7 @@ const spikeWheel: DefenderDef = {
   desc: 'Spins a cart wheel that sprays 8 spikes in every direction.',
   flavor: 'A tinkerer who bolted spikes to a cart wheel and never looked back. Gets dizzy, but only a little.',
   attacks: [{
-    id: 'spikes', kind: 'radial', damage: 1, pierce: 1, rate: 84, range: 100, dmgType: 'sharp',
+    id: 'spikes', kind: 'radial', damage: 1, pierce: 2, rate: 64, range: 100, dmgType: 'sharp',
     speed: 10, count: 8, lifetime: 12, size: 5, flight: 'straight', visual: 'spike', knockback: 0,
   }],
   paths: [
@@ -247,9 +247,9 @@ const powderKeg: DefenderDef = {
   desc: 'Lobs fused kegs that explode in a splash. Cannot pop Black balloons.',
   flavor: 'Eyebrows grow back. Probably. He measures fuses by humming and has never once been bored.',
   attacks: [{
-    id: 'keg', kind: 'projectile', damage: 1, pierce: 1, rate: 90, range: 140, dmgType: 'explosive',
+    id: 'keg', kind: 'projectile', damage: 1, pierce: 1, rate: 70, range: 140, dmgType: 'explosive',
     speed: 9, count: 1, spread: 0, lifetime: 26, size: 7, flight: 'straight', visual: 'bomb',
-    splash: { radius: 40, damage: 1, pierce: 14, dmgType: 'explosive' },
+    splash: { radius: 45, damage: 1, pierce: 18, dmgType: 'explosive' },
   }],
   paths: [
     [
@@ -287,8 +287,8 @@ const powderKeg: DefenderDef = {
         [{ rangeAdd: 10 }, { attack: 'keg', add: { speed: 5 } }], 'goggles', 0xff8a1f),
       up('Shrapnel Casing', 400, 'Direct hits pop Black balloons and pierce 2 more.', 'pierce',
         [{ attack: 'keg', add: { pierce: 2 }, set: { dmgType: 'normal' } }], 'armor_chest', 0x6a6f78),
-      up('Hull Breaker', 1400, 'Fires homing rockets: +4 damage, +8 vs blimps.', 'missile',
-        [{ attack: 'keg', add: { damage: 4 }, set: { visual: 'missile', flight: 'homing', bonus: { blimp: 8 } } }], 'weapon_launcher', 0xd94f2b),
+      up('Hull Breaker', 1400, 'Fires homing rockets: +4 damage, +14 vs blimps.', 'missile',
+        [{ attack: 'keg', add: { damage: 4 }, set: { visual: 'missile', flight: 'homing', bonus: { blimp: 14 } } }], 'weapon_launcher', 0xd94f2b),
       up('Blimp Buster', 4500, '+10 damage, +25 vs blimps, +5 vs Ceramics. Ability: Breach Charge hits the strongest blimp for 1000.', 'skull',
         [
           { attack: 'keg', add: { damage: 10 }, set: { bonus: { blimp: 25, ceramic: 5 } } },
@@ -321,7 +321,7 @@ const frostTotem: DefenderDef = {
   desc: 'Pulses icy air that freezes nearby balloons in place. Cannot hurt White balloons.',
   flavor: 'Prefers her fish chilled and her friends nearby. Hums lullabies that frost the windows.',
   attacks: [{
-    id: 'chill', kind: 'aura', damage: 1, pierce: 30, rate: 140, range: 80, dmgType: 'cold', freeze: 60, visual: 'ice',
+    id: 'chill', kind: 'aura', damage: 1, pierce: 40, rate: 105, range: 80, dmgType: 'cold', freeze: 60, visual: 'ice',
   }],
   paths: [
     [

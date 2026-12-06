@@ -139,7 +139,7 @@ const prismTitan: DefenderDef = {
   desc: 'Unleashes a torrent of rapid energy bolts. Expensive but a late-game powerhouse. Energy cannot hurt Purple balloons until retuned.',
   flavor: 'Found a giant crystal in a cave and simply kept polishing it until it started humming. Speaks softly, hits like a lighthouse.',
   attacks: [{
-    id: 'main', kind: 'projectile', damage: 1, pierce: 1, rate: 5, range: 160, dmgType: 'energy',
+    id: 'main', kind: 'projectile', damage: 1, pierce: 1, rate: 14, range: 160, dmgType: 'energy',
     speed: 18, lifetime: 19, size: 5, flight: 'straight', visual: 'plasma',
   }],
   paths: [
@@ -206,7 +206,7 @@ const RONIN_PELLET: AttackSpec = {
   splash: { radius: 40, damage: 1, pierce: 15, dmgType: 'explosive' },
 };
 const RONIN_SEAL: AttackSpec = {
-  id: 'seal', kind: 'hitscan', damage: 30, pierce: 1, rate: 240, range: 160, dmgType: 'normal',
+  id: 'seal', kind: 'hitscan', damage: 30, pierce: 1, rate: 150, range: 160, dmgType: 'normal',
   bonus: { blimp: 120 }, visual: 'blade',
 };
 const RONIN_FOX: AttackSpec = {
@@ -251,7 +251,7 @@ const ronin: DefenderDef = {
         [{ attack: 'main', add: { knockback: 12 } }], 'tail_ribbon', 0xf2e6c4),
       up('Thunder Pellets', 550, 'Tosses a thunder pellet that stuns up to 15 balloons briefly.', 'bomb',
         [{ addAttack: RONIN_PELLET }], 'belt_pouches', 0x4d3a2a),
-      up('Binding Seal', 2600, 'Slaps a paper seal on the strongest target that bursts for 30 damage (+120 vs blimps).', 'flag',
+      up('Binding Seal', 2000, 'Slaps a paper seal on the strongest target that bursts for 30 damage (+120 vs blimps).', 'flag',
         [{ addAttack: RONIN_SEAL }], 'scarf', 0xe9d27a),
       up('Seal Master', 6800, 'Seals deal +70 damage (+300 vs blimps) and recharge 40% faster. Pellets stun longer.', 'skull',
         [
