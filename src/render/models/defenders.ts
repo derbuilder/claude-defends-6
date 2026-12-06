@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { MB, P, C, V3, SHAPES, PATH_COLORS, shade, tint, mix, hashStr, prng } from './core';
 import { buildOtter, Rig, OtterOpts } from './otter';
 import { ACC, WEAPONS, resolveColor } from './accessories';
+import { HERO_MODELS } from './heroModels';
 
 export interface BuiltModel { geometry: THREE.BufferGeometry; height: number; muzzle: [number, number, number] }
 
@@ -894,6 +895,8 @@ const HERO_HATS = ['hat_crown', 'hat_wizard', 'hat_tricorn', 'hat_helmet', 'hood
 const HERO_WEAPONS = ['weapon_katana', 'weapon_staff', 'weapon_bow', 'weapon_hammer', 'weapon_glaive', 'weapon_cannon', 'weapon_big'];
 
 export function buildHeroModel(heroId: string, radius: number, palette: [number, number, number], level: number): BuiltModel {
+  const custom = HERO_MODELS[heroId];
+  if (custom) return custom(radius, palette, level);
   const mb = new MB();
   mb.push([0, 0, 0], undefined, radius);
   const h = hashStr(heroId);
