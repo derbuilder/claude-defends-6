@@ -1,0 +1,35 @@
+{
+  "name": "popfront",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Popfront - an original 3D top-down balloon-popping tower-defense game",
+  "scripts": {
+    "dev": "vite --port 5174",
+    "build": "tsc --noEmit && vite build",
+    "build:pages": "tsc --noEmit && vite build --base=/claude-defends-6/",
+    "preview": "vite preview --port 5173 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "sim": "tsx scripts/headless-sim.ts",
+    "balance": "tsx scripts/balance.ts",
+    "audit:placement": "tsx scripts/placement-audit.ts",
+    "audit:track": "tsx scripts/track-audit.ts",
+    "playtest": "node scripts/playtest.mjs",
+    "check": "npm run typecheck && npm run test && npm run audit:track && npm run audit:placement"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/pngjs": "^6.0.5",
+    "@types/three": "^0.187.0",
+    "pngjs": "^7.0.0",
+    "puppeteer-core": "^26.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  }
+}

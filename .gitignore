@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-frozen/
+.env
+.env.*
+*.log
+.vite/
+coverage/
+.claude/settings.local.json
+reports/tmp/
